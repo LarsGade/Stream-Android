@@ -13,7 +13,23 @@ import com.bumptech.glide.signature.ObjectKey;
 import java.io.*;
 /** Prefer the actual image; try a document-provider preview before using the white icon. */
 final class PictureThumbnails {
- static void load(ImageView view,String uri,int size){RequestManager manager=Glide.with(view);manager.load(Uri.parse(uri)).override(size,size).fitCenter().placeholder(R.drawable.ic_image).error(manager.load(new Preview(Uri.parse(uri),size)).override(size,size).fitCenter().error(R.drawable.ic_image)).into(view);}
+ static void load(ImageView view,String uri,int size){
+  RequestManager manager=Glide.with(view);
+  Uri source=Uri.parse(uri);
+  var image=manager.load(source).override(size,size).fitCenter().placeholder(R.drawable.ic_image);
+  if(PcloudDocument.is(uri)){
+   image.diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.ALL).error(R.drawable.ic_image).into(view);
+  }else{
+   image.error(manager.load(new Preview(source,size)).override(size,size).fitCenter().error(R.drawable.ic_image)).into(view);
+  }
+ }
+ static void loadVideo(ImageView view,LocalMedia file,int size){
+  RequestManager manager=Glide.with(view);
+  var artwork=manager.load(file).override(size,size).fitCenter().error(R.drawable.ic_video);
+  if(PcloudDocument.is(file.uri))artwork.placeholder(R.drawable.ic_video).into(view);
+  else manager.load(new Preview(Uri.parse(file.uri),size)).override(size,size).fitCenter()
+   .placeholder(R.drawable.ic_video).error(artwork).into(view);
+ }
  static final class Preview {final Uri uri;final int size;Preview(Uri uri,int size){this.uri=uri;this.size=size;}}
  static final class Factory implements ModelLoaderFactory<Preview,Bitmap>{private final Context context;Factory(Context context){this.context=context.getApplicationContext();}public void teardown(){}public ModelLoader<Preview,Bitmap> build(MultiModelLoaderFactory loaders){return new ModelLoader<Preview,Bitmap>(){
   public boolean handles(Preview value){return true;}

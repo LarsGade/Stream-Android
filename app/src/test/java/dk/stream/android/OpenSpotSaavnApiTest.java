@@ -70,6 +70,33 @@ public class OpenSpotSaavnApiTest {
  @Test public void openingAlbumLoadsItsSongsWithoutArtistPagination()throws Exception{
   proxy(new JSONObject().put("list",new JSONArray().put(song())).put("song_count",12));OpenSpotSaavnApi.Page result=api().collection(new OpenSpotSaavnApi.Entity(OpenSpotSaavnApi.ALBUM,"99","Album","",""),0);HttpUrl url=proxiedUrl();assertEquals("content.getAlbumDetails",url.queryParameter("__call"));assertEquals("99",url.queryParameter("albumid"));assertNull(url.queryParameter("artistId"));assertEquals(1,result.songs.size());assertFalse(result.hasMore);
  }
+ @Test public void searchIdentifiesDanishArtistMetadataAndKnownNames() throws Exception {
+  JSONArray artists=new JSONArray()
+   .put(new JSONObject().put("id","1").put("name","Artist One").put("country","DK"))
+   .put(new JSONObject().put("id","2").put("name","Kim Larsen"))
+   .put(new JSONObject().put("id","3").put("name","Christopher").put("country","US"));
+  proxy(new JSONObject().put("artists",artists));
+  OpenSpotSaavnApi.EntityPage result=api().searchEntities("test",0,OpenSpotSaavnApi.ARTIST);
+  assertTrue(result.items.get(0).danishArtist);
+  assertTrue(result.items.get(1).danishArtist);
+  assertFalse(result.items.get(2).danishArtist);
+
+  JSONObject track=song().put("artists",new JSONObject().put("primary",new JSONArray()
+   .put(new JSONObject().put("name","Artist One").put("country","Denmark"))));
+  track.getJSONObject("more_info").remove("artistMap");
+  proxy(new JSONObject().put("songs",new JSONArray().put(track)));
+  assertTrue(api().searchMusic("test",0).songs.get(0).danishArtist);
+ }
+ @Test public void primaryArtistReferenceSurvivesTheSongCache() throws Exception {
+  JSONObject track=song();
+  track.getJSONObject("more_info").getJSONObject("artistMap").getJSONArray("primary_artists")
+   .getJSONObject(0).put("id","42");
+  proxy(new JSONObject().put("songs",new JSONArray().put(track)));
+  SaavnSong restored=SaavnSong.parse(api().searchMusic("test",0).songs.get(0).json());
+  assertEquals("42",restored.artistId);
+  assertEquals("Artist A",restored.primaryArtist);
+  assertEquals("Artist A, Artist B",restored.artist);
+ }
  @Test public void brokenCollectionIsNotShownAsEmptyAlbum()throws Exception{
   proxy(new JSONObject().put("error","unavailable"));try{api().collection(new OpenSpotSaavnApi.Entity(OpenSpotSaavnApi.ALBUM,"99","Album","",""),0);fail();}catch(IOException expected){assertTrue(expected.getMessage().contains("ikke hente sangene"));}
  }

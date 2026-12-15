@@ -13,23 +13,92 @@ public final class WebDavClient {
   Entry(HttpUrl url,String name,String mime,boolean folder,long size){this.url=url;this.name=name;this.mime=mime;this.folder=folder;this.size=size;}
   public LocalMedia media(PcloudAccount account){return new LocalMedia(PcloudDocument.uri(account,url,size),name,mime,folder);}
  }
+ private static final OkHttpClient TRANSPORT=new OkHttpClient.Builder()
+  .connectTimeout(20,TimeUnit.SECONDS).readTimeout(45,TimeUnit.SECONDS).followSslRedirects(false).build();
+ private static final long FOLDER_TTL_NANOS=TimeUnit.SECONDS.toNanos(90);
+ private record FolderKey(HttpUrl url,String account) {}
+ private record FolderSnapshot(List<Entry> entries,long loadedAt) {}
+ private static final Map<FolderKey,FolderSnapshot> FOLDERS=new LinkedHashMap<>(64,0.75f,true);
+ private static long folderGeneration;
  private final HttpUrl base;
  private final OkHttpClient client;
- public WebDavClient(PcloudAccount account){this(HttpUrl.get(account.server),account.email,account.password);}
+ private final String accountKey;
+ private final PcloudApi api;
+ public WebDavClient(PcloudAccount account){
+  this(HttpUrl.get(account.server),account.email,account.password,account.apiHost,account.accessToken);
+ }
  // Package-private constructor permits deterministic tests on a local HTTP server.
  WebDavClient(HttpUrl base,String email,String password){
-  this.base=base;String authorization=Credentials.basic(email,password,java.nio.charset.StandardCharsets.UTF_8);
-  client=new OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(45,TimeUnit.SECONDS).followSslRedirects(false).addNetworkInterceptor(chain->{
+  this(base,email,password,null,null);
+ }
+ private WebDavClient(HttpUrl base,String email,String password,String host,String token){
+  this.base=base;
+  if(token!=null){
+   accountKey=UUID.nameUUIDFromBytes(token.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+   OkHttpClient transport=TRANSPORT.newBuilder().dispatcher(new Dispatcher()).build();
+   api=new PcloudApi(host,token,transport);
+   client=transport.newBuilder().addInterceptor(chain->{
+    Request request=chain.request();
+    PcloudDocument.checkOrigin(base,request.url());
+    HttpUrl link=api.fileLink(request.url());
+    if(chain.call().isCanceled())throw new InterruptedIOException();
+    return chain.proceed(request.newBuilder().url(link).removeHeader("Authorization").build());
+   }).build();
+   return;
+  }
+  api=null;
+  String authorization=Credentials.basic(email,password,java.nio.charset.StandardCharsets.UTF_8);
+  accountKey=UUID.nameUUIDFromBytes(authorization.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+  client=TRANSPORT.newBuilder().dispatcher(new Dispatcher()).addNetworkInterceptor(chain->{
    Request request=chain.request();if(!request.url().scheme().equals(base.scheme()))throw new IOException("Usikker omdirigering afvist.");
    Request.Builder scoped=request.newBuilder().removeHeader("Authorization");if(PcloudDocument.sameOrigin(base,request.url()))scoped.header("Authorization",authorization);return chain.proceed(scoped.build());
   }).build();
+ }
+ static void clearFolderCache(){
+  synchronized(FOLDERS){folderGeneration++;FOLDERS.clear();}
+ }
+ List<Entry> cachedFolder(HttpUrl folder){
+  FolderKey key=folderKey(folder);
+  synchronized(FOLDERS){
+   FolderSnapshot saved=FOLDERS.get(key);
+   return saved!=null&&System.nanoTime()-saved.loadedAt()<FOLDER_TTL_NANOS?saved.entries():null;
+  }
+ }
+ List<Entry> listCached(HttpUrl folder)throws IOException{
+  long generation;
+  synchronized(FOLDERS){generation=folderGeneration;}
+  List<Entry> saved=cachedFolder(folder);
+  if(saved!=null)return saved;
+  List<Entry> entries=Collections.unmodifiableList(list(folder));
+  synchronized(FOLDERS){
+   if(generation==folderGeneration&&entries.size()<=4000){
+    FOLDERS.put(folderKey(folder),new FolderSnapshot(entries,System.nanoTime()));
+    if(FOLDERS.size()>64)FOLDERS.remove(FOLDERS.keySet().iterator().next());
+   }
+  }
+  return entries;
+ }
+ private FolderKey folderKey(HttpUrl folder){
+  PcloudDocument.checkOrigin(base,folder);
+  return new FolderKey(folder.encodedPath().endsWith("/")?folder:folder.newBuilder().addPathSegment("").build(),accountKey);
+ }
+ static void metadataSource(android.media.MediaMetadataRetriever retriever,PcloudAccount account,HttpUrl file)throws IOException{
+  PcloudDocument.checkOrigin(HttpUrl.get(account.server),file);
+  if(account.accessToken==null){
+   retriever.setDataSource(file.toString(),Collections.singletonMap("Authorization",Credentials.basic(account.email,account.password)));
+  }else{
+   WebDavClient cloud=new WebDavClient(account);
+   retriever.setDataSource(cloud.api.fileLink(file).toString(),Collections.emptyMap());
+  }
  }
  public OkHttpClient streamClient(){return client;}
  public void cancel(){client.dispatcher().cancelAll();}
  public List<Entry> list(HttpUrl folder)throws IOException{return list(folder,false);}
  public List<Entry> listAll(HttpUrl folder)throws IOException{return list(folder,true);}
  private List<Entry> list(HttpUrl folder,boolean includeOther) throws IOException {
-  PcloudDocument.checkOrigin(base,folder);if(!folder.encodedPath().endsWith("/"))folder=folder.newBuilder().addPathSegment("").build();
+  PcloudDocument.checkOrigin(base,folder);
+  if(api!=null)return api.list(folder,includeOther);
+  if(!folder.encodedPath().endsWith("/"))folder=folder.newBuilder().addPathSegment("").build();
   RequestBody body=RequestBody.create("<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:displayname/><d:resourcetype/><d:getcontenttype/><d:getcontentlength/></d:prop></d:propfind>",MediaType.get("application/xml; charset=utf-8"));
   OkHttpClient listing=client.newBuilder().followRedirects(false).callTimeout(60,TimeUnit.SECONDS).build();HttpUrl target=folder;
   for(int redirects=0;redirects<5;redirects++){
@@ -42,9 +111,24 @@ public final class WebDavClient {
  }
  static IOException failure(int code){return new IOException(code==401||code==403?"Pcloud afviste login. Kontrollér region, e-mail og adgangskode. Ved 2FA kan forbindelsen kræve godkendelse i en mail fra pCloud.":code==404?"Pcloud-mappen eller filen findes ikke.":"Pcloud svarede med fejl "+code+".");}
  public interface CallStarted {void started(Call call);}
+ long mediaSize(HttpUrl url)throws IOException{
+  PcloudDocument.checkOrigin(base,url);
+  var probe=client.newBuilder().callTimeout(10,TimeUnit.SECONDS).build();
+  Request request=new Request.Builder().url(url).header("Range","bytes=0-0")
+   .header("Accept-Encoding","identity").build();
+  try(Response response=probe.newCall(request).execute()){
+   if(response.code()==206){
+    String range=response.header("Content-Range");
+    DownloadRange.validate(range,0);
+    return DownloadRange.total(range,-1);
+   }
+   if(response.code()==200&&response.body()!=null)return response.body().contentLength();
+   throw failure(response.code());
+  }
+ }
  public InputStream open(HttpUrl url,long offset)throws IOException{return open(url,offset,null);}
  public InputStream open(HttpUrl url,long offset,CallStarted started) throws IOException {
-  PcloudDocument.checkOrigin(base,url);Request.Builder request=new Request.Builder().url(url);if(offset>0)request.header("Range","bytes="+offset+"-");Call call=client.newCall(request.build());if(started!=null)started.started(call);Response response=call.execute();
+  PcloudDocument.checkOrigin(base,url);Request.Builder request=new Request.Builder().url(url).header("Accept-Encoding","identity");if(offset>0)request.header("Range","bytes="+offset+"-");Call call=client.newCall(request.build());if(started!=null)started.started(call);Response response=call.execute();
   if(!response.isSuccessful()||response.body()==null){int code=response.code();response.close();throw failure(code);}
   InputStream input=response.body().byteStream();
   try{if(response.code()==206)DownloadRange.validate(response.header("Content-Range"),offset);if(offset>0&&response.code()==200){long remaining=offset;while(remaining>0){long skipped=input.skip(remaining);if(skipped>0)remaining-=skipped;else if(input.read()<0)throw new EOFException();else remaining--;}}}

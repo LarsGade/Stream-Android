@@ -18,6 +18,7 @@ public final class LocalCastHttpServer implements AutoCloseable {
  private final Map<String,Resolver> deferred=new ConcurrentHashMap<>();
  private final Set<Socket> clients=Collections.newSetFromMap(new ConcurrentHashMap<Socket,Boolean>());
  private final ServerSocket server;
+ private final Set<AutoCloseable> closeables=new HashSet<>();
  private final String origin;
  private volatile boolean closed;
  private final ExecutorService worker=new ThreadPoolExecutor(2,4,30,TimeUnit.SECONDS,new SynchronousQueue<>(),task->{Thread thread=new Thread(task,"local-cast-file");thread.setDaemon(true);return thread;});
@@ -29,6 +30,21 @@ public final class LocalCastHttpServer implements AutoCloseable {
  public String add(Opener opener,long size,String mime) {String path="/"+UUID.randomUUID()+"/media";resources.put(path,new Resource(position->opener.open(),size,mime.replaceAll("[\\r\\n]",""),false));return origin+path;}
  public String addRange(RangeOpener opener,long size,String mime) {String path="/"+UUID.randomUUID()+"/media";resources.put(path,new Resource(opener,size,mime.replaceAll("[\\r\\n]",""),true));return origin+path;}
  public String addDeferred(Resolver resolver){String path="/"+UUID.randomUUID()+"/media";deferred.put(path,resolver);return origin+path;}
+ String addNamed(String group,String name,Opener opener,long size,String mime){
+  String path="/"+group+"/"+name;
+  resources.put(path,new Resource(position->opener.open(),size,mime,false));
+  return origin+path;
+ }
+ void addNamedDeferred(String group,String name,Resolver resolver){
+  deferred.put("/"+group+"/"+name,resolver);
+ }
+ synchronized void onClose(AutoCloseable closeable){
+  if(closed)closeOne(closeable);
+  else closeables.add(closeable);
+ }
+ private static void closeOne(AutoCloseable resource){
+  try{resource.close();}catch(Exception ignored){}
+ }
  private static String line(InputStream input) throws IOException {ByteArrayOutputStream bytes=new ByteArrayOutputStream();for(int count=0;count<8192;count++){int value=input.read();if(value<0) return bytes.size()==0?null:bytes.toString("US-ASCII");if(value=='\n') return bytes.toString("US-ASCII").replace("\r","");bytes.write(value);}throw new IOException("Header too long");}
  private static void headers(OutputStream output,int status,String extra) throws IOException {
   String reason=status==200?"OK":status==206?"Partial Content":status==204?"No Content":status==416?"Range Not Satisfiable":status==405?"Method Not Allowed":status==502?"Bad Gateway":"Not Found";
@@ -50,7 +66,10 @@ public final class LocalCastHttpServer implements AutoCloseable {
     if(start<0||start>=file.size||end<start)throw new IllegalArgumentException();
    }catch(IllegalArgumentException invalid){headers(output,416,"Content-Range: bytes */"+file.size+"\r\nContent-Length: 0\r\n");return;}
    if(method.equals("HEAD")){long length=file.size>=0?end-start+1:-1;headers(output,partial?206:200,"Content-Type: "+file.mime+"\r\n"+(file.size>=0?"Accept-Ranges: bytes\r\nContent-Length: "+length+"\r\n":"")+(partial?"Content-Range: bytes "+start+"-"+end+"/"+file.size+"\r\n":""));return;}
-   try(InputStream media=file.opener.open(file.seekable?start:0)) {
+   InputStream incoming;
+   try{incoming=file.opener.open(file.seekable?start:0);}
+   catch(IOException unavailable){headers(output,502,"Content-Length: 0\r\n");return;}
+   try(InputStream media=incoming) {
     long skip=file.seekable?0:start;while(skip>0){long moved=media.skip(skip);if(moved>0)skip-=moved;else if(media.read()<0)throw new EOFException();else skip--;}
     long length=file.size>=0?end-start+1:-1;
     String fields="Content-Type: "+file.mime+"\r\nCache-Control: no-store\r\n"+(file.size>=0?"Accept-Ranges: bytes\r\nContent-Length: "+length+"\r\n":"")+(partial?"Content-Range: bytes "+start+"-"+end+"/"+file.size+"\r\n":"");
@@ -59,5 +78,5 @@ public final class LocalCastHttpServer implements AutoCloseable {
    }
   }catch(IOException|RuntimeException error){/* Receiver disconnects and revoked document grants terminate this request. */}finally{clients.remove(socket);}
  }
- @Override public void close() {closed=true;try{server.close();}catch(IOException ignored){}for(Socket socket:clients)try{socket.close();}catch(IOException ignored){}clients.clear();resources.clear();deferred.clear();worker.shutdownNow();}
+ @Override public synchronized void close() {closed=true;for(AutoCloseable resource:closeables)closeOne(resource);closeables.clear();try{server.close();}catch(IOException ignored){}for(Socket socket:clients)try{socket.close();}catch(IOException ignored){}clients.clear();resources.clear();deferred.clear();worker.shutdownNow();}
 }

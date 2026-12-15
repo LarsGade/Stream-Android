@@ -23,6 +23,37 @@ public class RadioSessionPlayerTest {
    } finally {delegate.release();}
   }
  }
+ @Test public void standardNavigationCommandsSwitchRadioStations(){
+  ExoPlayer delegate=new ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build();
+  java.util.List<Integer> directions=new java.util.ArrayList<>();
+  RadioSessionPlayer player=new RadioSessionPlayer(delegate,()->{},()->true,null,directions::add);
+  try{
+   delegate.setMediaItem(MediaItem.fromUri("https://example.com/live.mp3"));
+   assertTrue(player.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS));
+   assertTrue(player.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT));
+   assertFalse(player.isCommandAvailable(Player.COMMAND_SEEK_FORWARD));
+   player.seekToPrevious();
+   player.seekToNextMediaItem();
+   assertEquals(java.util.Arrays.asList(-1,1),directions);
+  }finally{
+   delegate.release();
+  }
+ }
+
+ @Test public void stationNavigationFollowsTheListThatStartedPlayback(){
+  RadioStation first=new RadioStation("first","First","https://example.com/first","");
+  RadioStation second=new RadioStation("second","Second","https://example.com/second","");
+  RadioStation third=new RadioStation("third","Third","https://example.com/third","");
+  RadioFavoriteNavigation.rememberList(java.util.Arrays.asList(first,second,third));
+  try{
+   Library library=new Library();
+   assertSame(first,RadioFavoriteNavigation.adjacent(library,second.id,-1));
+   assertSame(third,RadioFavoriteNavigation.adjacent(library,second.id,1));
+  }finally{
+   RadioFavoriteNavigation.rememberList(java.util.Collections.emptyList());
+  }
+ }
+
  @Test public void standardPlayPauseCommandRemainsAvailableWhilePlayingAndStopped() {
   ExoPlayer delegate=new ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build();RadioSessionPlayer player=new RadioSessionPlayer(delegate,()->{});
   try {

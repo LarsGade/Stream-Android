@@ -16,6 +16,22 @@ public class WebDavClientTest {
  private static String entry(String href,String name,String mime,boolean folder,long size,String status){return "<d:response><d:href>"+href.replace("&","&amp;")+"</d:href><d:propstat><d:prop><d:displayname>"+name.replace("&","&amp;")+"</d:displayname><d:resourcetype>"+(folder?"<d:collection/>":"")+"</d:resourcetype><d:getcontenttype>"+mime+"</d:getcontenttype><d:getcontentlength>"+size+"</d:getcontentlength></d:prop><d:status>HTTP/1.1 "+status+"</d:status></d:propstat></d:response>";}
  private void listing(String entries){server.enqueue(new MockResponse().setResponseCode(207).setHeader("Content-Type","application/xml").setBody("<?xml version=\"1.0\"?><d:multistatus xmlns:d=\"DAV:\">"+entries+"</d:multistatus>"));}
  private String read(InputStream stream) throws Exception {try(InputStream input=stream;ByteArrayOutputStream output=new ByteArrayOutputStream()){byte[] buffer=new byte[256];int n;while((n=input.read(buffer))!=-1)output.write(buffer,0,n);return output.toString("UTF-8");}}
+ @Test public void folderCacheReusesAListingAcrossClientsUntilInvalidated()throws Exception{
+  HttpUrl root=server.url("/");
+  listing(entry("/first.mp3","First.mp3","audio/mpeg",false,1,"200 OK"));
+  assertEquals("First.mp3",client.listCached(root).get(0).name);
+  WebDavClient sameAccount=new WebDavClient(root,"person@example.com","test-secret");
+  WebDavClient differentAccount=new WebDavClient(root,"person@example.com","other-password");
+  assertEquals("First.mp3",sameAccount.listCached(root).get(0).name);
+  assertNull(differentAccount.cachedFolder(root));
+  assertEquals(1,server.getRequestCount());
+
+  WebDavClient.clearFolderCache();
+  assertNull(sameAccount.cachedFolder(root));
+  listing(entry("/second.mp3","Second.mp3","audio/mpeg",false,1,"200 OK"));
+  assertEquals("Second.mp3",sameAccount.listCached(root).get(0).name);
+  assertEquals(2,server.getRequestCount());
+ }
  @Test public void browsingUsesDepthOneAndNeverOpensMediaBytes() throws Exception {listing(entry("/","Root","",true,0,"200 OK")+entry("/folder/","Folder","",true,0,"200 OK")+entry("/song.mp3","Song.mp3","audio/mpeg",false,123,"200 OK")+entry("/film.mkv","Film.mkv","application/octet-stream",false,456,"200 OK")+entry("/notes.pdf","Notes.pdf","application/pdf",false,1,"200 OK"));List<WebDavClient.Entry> entries=client.list(server.url("/"));assertEquals(3,entries.size());assertTrue(entries.get(0).folder);assertEquals("Film.mkv",entries.get(1).name);assertEquals(456,entries.get(1).size);RecordedRequest request=server.takeRequest();assertEquals("PROPFIND",request.getMethod());assertEquals("1",request.getHeader("Depth"));assertEquals(Credentials.basic("person@example.com","test-secret",StandardCharsets.UTF_8),request.getHeader("Authorization"));assertEquals(1,server.getRequestCount());}
  @Test public void ignoresForeignLinksParentFoldersDeepEntriesAndFailedProperties() throws Exception {listing(entry("/Music/","Music","",true,0,"200 OK")+entry("/outside.mp3","Outside.mp3","audio/mpeg",false,1,"200 OK")+entry("https://evil.example/song.mp3","Foreign.mp3","audio/mpeg",false,1,"200 OK")+entry("/Music/deep/hidden.mp3","Hidden.mp3","audio/mpeg",false,1,"200 OK")+entry("/Music/denied.mp3","Denied.mp3","audio/mpeg",false,1,"404 Not Found")+entry("/Music/ok.mp3","OK.mp3","audio/mpeg",false,1,"200 OK"));List<WebDavClient.Entry> entries=client.list(server.url("/Music/"));assertEquals(1,entries.size());assertEquals("OK.mp3",entries.get(0).name);}
  @Test public void decodesUtf8AndXmlEntitiesWithoutCorruptingActualRequestPath() throws Exception {listing(entry("/S%C3%B8ndag%20%26%20venner.mp3","Søndag & venner.mp3","audio/mpeg",false,100,"200 OK"));WebDavClient.Entry entry=client.list(server.url("/")).get(0);assertEquals("Søndag & venner.mp3",entry.name);assertEquals("/S%C3%B8ndag%20%26%20venner.mp3",entry.url.encodedPath());}
@@ -34,4 +50,13 @@ public class WebDavClientTest {
 
  @Test public void cancelledStreamResumesFromWrittenBytesWithoutDuplicatingData()throws Exception{server.enqueue(new MockResponse().setBody("0123456789"));Call[] active={null};String first;try(InputStream input=client.open(server.url("/song.mp3"),0,call->active[0]=call)){byte[] prefix=new byte[4];new DataInputStream(input).readFully(prefix);first=new String(prefix,StandardCharsets.US_ASCII);assertNotNull(active[0]);active[0].cancel();}server.enqueue(new MockResponse().setResponseCode(206).setHeader("Content-Range","bytes 4-9/10").setBody("456789"));String resumed=read(client.open(server.url("/song.mp3"),4,call->active[0]=call));assertEquals("0123456789",first+resumed);server.takeRequest();assertEquals("bytes=4-",server.takeRequest().getHeader("Range"));}
 
+ @Test public void discoversCloudSizeFromAOneByteRequest()throws Exception{
+  server.enqueue(new MockResponse().setResponseCode(206)
+   .setHeader("Content-Range","bytes 0-0/1234").setBody("x"));
+  assertEquals(1234,client.mediaSize(server.url("/file.mp4")));
+  RecordedRequest request=server.takeRequest();
+  assertEquals("bytes=0-0",request.getHeader("Range"));
+  assertEquals("identity",request.getHeader("Accept-Encoding"));
+  assertNotNull(request.getHeader("Authorization"));
+ }
 }

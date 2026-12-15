@@ -19,7 +19,7 @@ public final class PcloudImageLoader implements ModelLoader<Uri,InputStream> {
  private static final class Fetcher implements DataFetcher<InputStream>{
   private final Context context;private final Uri uri;private volatile WebDavClient client;private InputStream input;private volatile boolean cancelled;
   Fetcher(Context context,Uri uri){this.context=context;this.uri=uri;}
-  public void loadData(Priority priority,DataCallback<? super InputStream> callback){try{PcloudAccount account=new LibraryStore(context).load().pcloud;okhttp3.HttpUrl url=PcloudDocument.url(account,uri.toString());client=new WebDavClient(account);if(cancelled){client.cancel();return;}input=client.open(url,0);if(!cancelled)callback.onDataReady(input);else cleanup();}catch(Exception error){if(!cancelled)callback.onLoadFailed(new IOException("Billedet kunne ikke hentes fra Pcloud."));}}
+  public void loadData(Priority priority,DataCallback<? super InputStream> callback){try{PcloudAccount account=new LibraryStore(context).cloudAccount();okhttp3.HttpUrl url=PcloudDocument.url(account,uri.toString());client=new WebDavClient(account);if(cancelled){client.cancel();return;}input=client.open(url,0);if(!cancelled)callback.onDataReady(input);else cleanup();}catch(Exception error){if(!cancelled)callback.onLoadFailed(new IOException("Billedet kunne ikke hentes fra Pcloud."));}}
   public void cleanup(){if(input!=null)try{input.close();}catch(IOException ignored){}input=null;}
   public void cancel(){cancelled=true;WebDavClient request=client;if(request!=null)request.cancel();}
   public Class<InputStream> getDataClass(){return InputStream.class;}public DataSource getDataSource(){return DataSource.REMOTE;}

@@ -19,7 +19,15 @@ public final class LocalChannelLogos {
    return new LocalChannelLogos(files);
   } catch(IOException|JSONException e) {return new LocalChannelLogos(Collections.emptyMap());}
  }
- public static String lookupKey(String channelName){String normalized=key(channelName);return normalized.contains("p5")?"drp5":normalized.contains("p6")?"drp6":normalized.contains("p4")?"drp4":normalized;}
+ public static String lookupKey(String channelName){String normalized=key(channelName);
+  switch(normalized){
+   case "p1": return "drp1";
+   case "p2": return "drp2";
+   case "p3": return "drp3";
+   case "p8": case "drp8": case "p8jazz": return "drp8jazz";
+   case "radio4": return "radioiiii";
+  }
+  return normalized.contains("p5")?"drp5":normalized.contains("p6")?"drp6":normalized.contains("p4")?"drp4":normalized;}
  public String find(String channelName) {String file=files.get(lookupKey(channelName));return file==null?null:"file:///android_asset/channel_logos/"+file;}
  public int size() {return files.size();}
 }

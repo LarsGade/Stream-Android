@@ -21,7 +21,19 @@ final class MediaSearchIndex {
   }
   if(!cancelled.getAsBoolean())publish.accept(new ArrayList<>(found.values()));
  }
- static List<LocalMedia> matches(Collection<LocalMedia> index,String text){String query=text.trim().toLowerCase(Locale.ROOT);List<LocalMedia> result=new ArrayList<>();for(LocalMedia entry:index)if(entry.displayFileName().toLowerCase(Locale.ROOT).contains(query))result.add(entry);Collections.sort(result,NaturalNameOrder.MEDIA);return result;}
+ static List<LocalMedia> matches(Collection<LocalMedia> index,String text){String query=text.trim().toLowerCase(Locale.ROOT);List<LocalMedia> result=new ArrayList<>();for(LocalMedia entry:index)if(SearchQuery.matches(entry.displayFileName(),query))result.add(entry);Collections.sort(result,NaturalNameOrder.MEDIA);return result;}
+ static List<LocalMedia> matches(Collection<LocalMedia> index,String query,
+  java.util.function.Predicate<LocalMedia> include,Comparator<LocalMedia> order,int limit){
+  PriorityQueue<LocalMedia> matches=new PriorityQueue<>(order.reversed());
+  for(LocalMedia entry:index){
+   if(!include.test(entry)||!SearchQuery.matches(entry.displayFileName(),query))continue;
+   if(matches.size()<limit)matches.add(entry);
+   else if(order.compare(entry,matches.peek())<0){matches.poll();matches.add(entry);}
+  }
+  List<LocalMedia> result=new ArrayList<>(matches);
+  result.sort(order);
+  return result;
+ }
  private static boolean add(Map<String,LocalMedia> entries,LocalMedia entry){if(entries.containsKey(entry.uri))return false;entries.put(entry.uri,entry);return true;}
  private MediaSearchIndex(){}
 }

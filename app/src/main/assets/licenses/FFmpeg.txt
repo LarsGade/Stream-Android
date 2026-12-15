@@ -1,0 +1,16 @@
+Stream includes the non-GPL FFmpeg and ffprobe binaries and shared libraries
+from the JavaCPP Presets FFmpeg 8.1.2-1.5.14 Android artifacts. FFmpeg is
+copyright the FFmpeg developers and is distributed in this configuration
+under the GNU Lesser General Public License, version 3 or later.
+See LGPL-3 and GPL-3 in this directory for the license terms.
+
+FFmpeg 8.1.2 source: https://ffmpeg.org/releases/ffmpeg-8.1.2.tar.xz
+JavaCPP Presets source, configuration and build scripts:
+https://github.com/bytedeco/javacpp-presets/tree/1.5.14/ffmpeg
+Upstream Android binaries:
+https://repo.maven.apache.org/maven2/org/bytedeco/ffmpeg/8.1.2-1.5.14/
+
+The app launches the tools as separate processes. The Gradle prepareCastCodecs
+task unpacks the native files, renames the executables for Android packaging,
+and leaves the shared libraries separate. Modified versions of these tools
+and libraries can be substituted using that task and the Android build.

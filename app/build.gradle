@@ -5,7 +5,9 @@ android {
  buildFeatures { buildConfig true }
  namespace 'dk.stream.android'
  compileSdk 37
- defaultConfig { applicationId 'dk.stream.android'; minSdk 23; targetSdk 37; versionCode 300; versionName '1.55.57'; buildConfigField 'String', 'CAST_RECEIVER_APP_ID', '"' + receiverId + '"' }
+ packaging { jniLibs { useLegacyPackaging = true } }
+ sourceSets.main.jniLibs.srcDir(layout.buildDirectory.dir('generated/cast-codecs').get().asFile)
+ defaultConfig { applicationId 'dk.stream.android'; minSdk 23; targetSdk 37; versionCode 651; versionName '1.55.408'; buildConfigField 'String', 'CAST_RECEIVER_APP_ID', '"' + receiverId + '"' }
  testOptions {
   unitTests.includeAndroidResources = true
   unitTests.all {
@@ -23,7 +25,25 @@ android {
  }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
+def castCodecs = configurations.create('castCodecs') {
+ transitive = false
+ canBeConsumed = false
+}
+tasks.register('prepareCastCodecs', Sync) {
+ from({ castCodecs.collect { zipTree(it) } }) {
+  include 'lib/*/ffmpeg', 'lib/*/ffprobe', 'lib/*/libav*.so', 'lib/*/libsw*.so'
+  eachFile { entry ->
+   entry.path = entry.path.substring('lib/'.length())
+   if (entry.name == 'ffmpeg' || entry.name == 'ffprobe') entry.name = "libstream_${entry.name}.so"
+  }
+  includeEmptyDirs = false
+ }
+ into(layout.buildDirectory.dir('generated/cast-codecs'))
+}
+tasks.named('preBuild').configure { dependsOn(tasks.named('prepareCastCodecs')) }
 dependencies {
+ add('castCodecs', 'org.bytedeco:ffmpeg:8.1.2-1.5.14:android-arm64')
+ add('castCodecs', 'org.bytedeco:ffmpeg:8.1.2-1.5.14:android-x86_64')
  implementation 'com.google.code.gson:gson:2.10.1'
  implementation 'androidx.drawerlayout:drawerlayout:1.2.0'
  implementation 'com.github.bumptech.glide:glide:4.16.0'

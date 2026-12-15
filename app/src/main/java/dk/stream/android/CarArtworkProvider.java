@@ -11,15 +11,21 @@ import java.io.*;
 @androidx.media3.common.util.UnstableApi
 public final class CarArtworkProvider extends ContentProvider {
  static Uri audio(String id){return new Uri.Builder().scheme("content").authority(BuildConfig.APPLICATION_ID+".carart").appendPath("audio").appendPath(id).build();}
- static Uri page(String id){return new Uri.Builder().scheme("content").authority(BuildConfig.APPLICATION_ID+".carart").appendPath("page").appendPath(id).build();}
- static Uri station(Context context,String id){return new Uri.Builder().scheme("content").authority(context.getPackageName()+".carart").appendPath("station").appendPath(id).build();}
- public static Uri uri(Context context,String name) {return new Uri.Builder().scheme("content").authority(context.getPackageName()+".carart").appendPath("logo").appendPath(name).build();}
+ static Uri podcastFolder(String id,long generation){
+  return new Uri.Builder().scheme("content").authority(BuildConfig.APPLICATION_ID+".carart")
+      .appendPath("podcast-folder").appendPath(id)
+      .appendQueryParameter("v",Long.toString(generation)).build();
+ }
+ static Uri page(String id){return new Uri.Builder().scheme("content").authority(BuildConfig.APPLICATION_ID+".carart").appendPath("page").appendPath(id).appendQueryParameter("v","4").build();}
+ static Uri station(Context context,String id){return new Uri.Builder().scheme("content").authority(context.getPackageName()+".carart").appendPath("station").appendPath(id).appendQueryParameter("v",Integer.toString(BuildConfig.VERSION_CODE)).build();}
+ public static Uri uri(Context context,String name) {return new Uri.Builder().scheme("content").authority(context.getPackageName()+".carart").appendPath("logo").appendPath(name).appendQueryParameter("v",Integer.toString(BuildConfig.VERSION_CODE)).build();}
  @Override public boolean onCreate() {return true;}
  @Override public String getType(Uri uri) {return "image/png";}
  @Override public ParcelFileDescriptor openFile(Uri uri,String mode) throws FileNotFoundException {
   if(!"r".equals(mode)||uri.getPathSegments().size()!=2)throw new FileNotFoundException("Read-only artwork");
-  String type=uri.getPathSegments().get(0);if("page".equals(type)){String id=uri.getLastPathSegment();if(!AndroidAutoPages.folder(id)&&!"radio-placeholder".equals(id))throw new FileNotFoundException("Unknown page");return cached("page-v2-"+id+".png",CarPageArtwork.png(id));}
+  String type=uri.getPathSegments().get(0);if("page".equals(type)){String id=uri.getLastPathSegment();if(!AndroidAutoPages.folder(id)&&!"radio-placeholder".equals(id))throw new FileNotFoundException("Unknown page");return cached("page-v4-"+id+".png",AndroidAutoPages.pageButton(id)?CarPageArtwork.pageIcon(id):CarPageArtwork.png(id));}
   if("audio".equals(type)){try{LocalMedia file=CarAudioCatalog.resolve(getContext(),uri.getLastPathSegment());LocalMedia logoFile=file.folder?new LocalMedia(file.uri,file.name+" / episode.mp3","audio/mpeg",false):file;byte[] data=SaavnMusic.is(file.uri)?SaavnMusic.artwork(getContext(),file):LocalFileArtwork.bytes(getContext(),logoFile);return cached("audio-v2-"+java.util.UUID.nameUUIDFromBytes((file.uri+file.name).getBytes(java.nio.charset.StandardCharsets.UTF_8))+".png",data!=null?data:CarPageArtwork.png(AndroidAutoPages.PODCAST));}catch(Exception error){throw new FileNotFoundException("Audio artwork unavailable");}}
+  if("podcast-folder".equals(type))return podcastFolderFile(uri.getLastPathSegment());
   if("station".equals(type))return stationFile(uri.getLastPathSegment());
   if(!"logo".equals(type))throw new FileNotFoundException("Unknown artwork");
   String name=uri.getLastPathSegment();String asset=LocalChannelLogos.load(getContext()).find(name);
@@ -30,6 +36,27 @@ public final class CarArtworkProvider extends ContentProvider {
    try(FileOutputStream out=new FileOutputStream(file)) {out.write(data);} catch(IOException e) {throw new FileNotFoundException("Artwork unavailable");}
   }
   return ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY);
+ }
+ private ParcelFileDescriptor podcastFolderFile(String id)throws FileNotFoundException{
+  Context context=getContext();
+  try{
+   LocalMedia folder=CarAudioCatalog.resolve(context,id);
+   if(!folder.folder||!folder.podcast&&!OnlinePodcast.collection(folder.uri))
+    throw new FileNotFoundException("Unknown podcast folder");
+   long generation=PodcastFolderCovers.generation(context);
+   var cachedCover=PodcastFolderCovers.lookup(context,folder.uri,generation);
+   Object cover=cachedCover==null?loadPodcastCover(context,folder,generation):cachedCover.orElse(null);
+   if(cover instanceof File file)return ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY);
+  }catch(Exception unavailable){}
+  return cached("podcast-folder-placeholder.png",CarPageArtwork.png("folder-placeholder"));
+ }
+
+ private static Object loadPodcastCover(Context context,LocalMedia folder,long generation)throws Exception{
+  Library library=new LibraryStore(context).load();
+  ArchiveAudio archive=new ArchiveAudio(ArchiveAudio.client(),library.archiveApiUrl);
+  DrLydCatalog catalog=new DrLydCatalog(DrLydCatalog.client(),library.podcastApiUrl);
+  var children=PodcastFolderCovers.children(context,folder,library.pcloud,archive,catalog);
+  return PodcastFolderCovers.store(context,folder.uri,generation,PodcastFolderCovers.firstFileCover(children,java.util.Collections.emptySet(),archive,catalog));
  }
  private synchronized ParcelFileDescriptor cached(String name,byte[] data)throws FileNotFoundException{File directory=new File(getContext().getCacheDir(),"car_artwork");if(!directory.exists()&&!directory.mkdirs())throw new FileNotFoundException("Artwork cache unavailable");File file=new File(directory,name);try{if(!file.exists()){android.util.AtomicFile atomic=new android.util.AtomicFile(file);FileOutputStream out=null;try{out=atomic.startWrite();out.write(data);atomic.finishWrite(out);}catch(IOException failure){if(out!=null)atomic.failWrite(out);throw failure;}}return ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY);}catch(IOException failure){file.delete();throw new FileNotFoundException("Artwork unavailable");}}
  private final java.util.Map<String,RadioStation> cachedStations=new java.util.HashMap<>();private long cacheModified=-1,cacheLength=-1;

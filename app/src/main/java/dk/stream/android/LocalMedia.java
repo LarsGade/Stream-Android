@@ -11,18 +11,54 @@ import org.json.*;
 /** References to user-selected documents. No media bytes are imported or copied. */
 public final class LocalMedia {
  public final String uri,name,mime;
+ final String artwork, publicationDate, podcastCoverKey;
+ final boolean podcast;
+ final long durationMs;
  public final boolean folder;
  public LocalMedia(String uri,String name,String mime,boolean folder) {
+  this(uri,name,mime,folder,"",false);
+ }
+ LocalMedia(String uri,String name,String mime,boolean folder,String artwork,boolean podcast) {
+  this(uri,name,mime,folder,artwork,podcast,"");
+ }
+ LocalMedia(String uri,String name,String mime,boolean folder,String artwork,boolean podcast,String publicationDate) {
+  this(uri,name,mime,folder,artwork,podcast,publicationDate,0);
+ }
+ LocalMedia(String uri,String name,String mime,boolean folder,String artwork,boolean podcast,String publicationDate,long durationMs) {
+  this(uri,name,mime,folder,artwork,podcast,publicationDate,durationMs,"");
+ }
+ private LocalMedia(String uri,String name,String mime,boolean folder,String artwork,boolean podcast,String publicationDate,long durationMs,String podcastCoverKey) {
+  this.podcastCoverKey=podcastCoverKey;
+  this.durationMs=Math.max(0,durationMs);
+  this.publicationDate=publicationDate==null?"":publicationDate;
+  this.artwork=artwork==null?"":artwork;
+  this.podcast=podcast;
   if(!"content".equals(java.net.URI.create(uri).getScheme())) throw new IllegalArgumentException("Document URI required");
   this.uri=uri;this.name=name==null?"Mediefil":name;this.mime=mime==null?"":mime;this.folder=folder;
  }
+ LocalMedia withPodcastCover(String key){
+  String coverKey=key==null?"":key;
+  return podcastCoverKey.equals(coverKey)?this:new LocalMedia(uri,name,mime,folder,artwork,podcast,publicationDate,durationMs,coverKey);
+ }
+ LocalMedia asPodcast(){return podcast?this:new LocalMedia(uri,name,mime,folder,artwork,true,publicationDate,durationMs,podcastCoverKey);}
  public String displayName() {if(folder) return name;return name.replaceFirst("(?i)\\.(mp3|m4a|m4b|aac|flac|wav|ogg|opus|wma|aiff|alac|mp4|mkv|webm|avi|mov|m4v|mpeg|mpg|3gp|ts|jpg|jpeg|png|gif|webp|bmp|heic|heif|avif|svg|tif|tiff|ico)$","");}
  public String displayFileName(){String label=displayName();int slash=label.lastIndexOf(" / ");return slash<0?label:label.substring(slash+3);}
  public boolean image() {return !folder&&(mime.startsWith("image/")||name.toLowerCase(Locale.ROOT).matches(".*\\.(jpg|jpeg|png|gif|webp|bmp|heic|heif|avif|svg|tif|tiff|ico)$"));}
  public boolean audio() {return !image()&&(mime.startsWith("audio/") || name.toLowerCase(Locale.ROOT).matches(".*\\.(mp3|m4a|m4b|aac|flac|wav|ogg|opus|wma|aiff|alac|amr|aif|oga|mka|ac3|eac3|dts)$"));}
- public boolean supported() {return folder || image() || audio() || mime.startsWith("video/") || name.toLowerCase(Locale.ROOT).matches(".*\\.(mp4|mkv|webm|avi|mov|m4v|mpeg|mpg|3gp|ts)$");}
- public JSONObject json() throws JSONException {return new JSONObject().put("uri",uri).put("name",name).put("mime",mime).put("folder",folder);}
- public static LocalMedia from(JSONObject value) throws JSONException {return new LocalMedia(value.getString("uri"),value.getString("name"),value.optString("mime",""),value.optBoolean("folder"));}
+ static boolean retiredReference(String uri){
+  return uri.startsWith("content://dk.stream.android.youtube/");
+ }
+ public boolean supported() {return !retiredReference(uri)&&(folder || image() || audio() || mime.startsWith("video/") || name.toLowerCase(Locale.ROOT).matches(".*\\.(mp4|mkv|webm|avi|mov|m4v|mpeg|mpg|3gp|ts)$"));}
+ public JSONObject json() throws JSONException {
+  JSONObject value=new JSONObject().put("uri",uri).put("name",name).put("mime",mime).put("folder",folder);
+  if(!artwork.isEmpty())value.put("artwork",artwork);
+  if(podcast)value.put("podcast",true);
+  if(!podcastCoverKey.isEmpty())value.put("podcastCoverKey",podcastCoverKey);
+  if(!publicationDate.isEmpty())value.put("publicationDate",publicationDate);
+  if(durationMs>0)value.put("durationMs",durationMs);
+  return value;
+ }
+ public static LocalMedia from(JSONObject value) throws JSONException {return new LocalMedia(value.getString("uri"),value.getString("name"),value.optString("mime",""),value.optBoolean("folder"),value.optString("artwork"),value.optBoolean("podcast"),value.optString("publicationDate",""),value.optLong("durationMs",0),value.optString("podcastCoverKey",""));}
  public static LocalMedia describe(Context context,Uri uri,boolean tree) {
   if(tree) uri=DocumentsContract.buildDocumentUriUsingTree(uri,DocumentsContract.getTreeDocumentId(uri));
   String name="",mime=context.getContentResolver().getType(uri);

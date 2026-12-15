@@ -18,5 +18,34 @@ final class HomePageIcons {
    else {path.moveTo(8,19.5f);path.lineTo(8,5.5f);path.quadTo(8,4.5f,9,4);path.lineTo(20,1);path.quadTo(21,0.5f,21,2);path.lineTo(21,17);path.lineTo(18.6f,17);path.lineTo(18.6f,5.5f);path.lineTo(10.5f,7.7f);path.lineTo(10.5f,19.5f);path.close();canvas.drawPath(path,paint);canvas.drawRoundRect(new RectF(4,17,10.5f,22),1.5f,1.5f,paint);canvas.drawRoundRect(new RectF(14.6f,14.5f,21,19.5f),1.5f,1.5f,paint);}
    paint.setShader(null);paint.setStyle(Paint.Style.FILL);paint.setStrokeCap(Paint.Cap.BUTT);
    }
+ static void showInHeading(android.widget.TextView heading,String name){
+  int icon=index(name);
+  if(icon<0)return;
+  float density=heading.getResources().getDisplayMetrics().density;
+  int size=Math.round(28*1.10f*density);
+  heading.setCompoundDrawablePadding(Math.round(8*density));
+  android.graphics.drawable.Drawable artwork=new HeadingIcon(icon);
+  artwork.setBounds(0,0,size,size);
+  android.graphics.drawable.Drawable[] current=heading.getCompoundDrawablesRelative();
+  heading.setCompoundDrawablesRelative(artwork,current[1],current[2],current[3]);
+ }
+ private static final class HeadingIcon extends android.graphics.drawable.Drawable {
+  private final int icon;
+  private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+  HeadingIcon(int icon){this.icon=icon;}
+
+  @Override public void draw(Canvas canvas){
+   Rect bounds=getBounds();
+   int saved=canvas.save();
+   canvas.translate(bounds.left,bounds.top);
+   canvas.scale(bounds.width()/24f,bounds.height()/24f);
+   HomePageIcons.draw(canvas,icon,paint);
+   canvas.restoreToCount(saved);
+  }
+
+  @Override public void setAlpha(int alpha){paint.setAlpha(alpha);invalidateSelf();}
+  @Override public void setColorFilter(ColorFilter filter){paint.setColorFilter(filter);invalidateSelf();}
+  @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+ }
  private HomePageIcons(){}
 }

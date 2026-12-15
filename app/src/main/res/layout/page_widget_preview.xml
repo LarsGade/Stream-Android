@@ -1,0 +1,13 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:gravity="center_vertical" android:orientation="horizontal"
+    android:background="@drawable/radio_widget_wide_background"
+    android:paddingStart="8dp" android:paddingEnd="8dp">
+    <TextView android:layout_width="56dp" android:layout_height="56dp"
+            android:background="@drawable/widget_preview_circle" android:gravity="center"
+            android:layout_gravity="center" android:text="@string/widget_preview_home_button"
+            android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
+    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+        android:layout_marginStart="8dp" android:text="@string/widget_preview_button_one"
+        android:textColor="#FFFFFF" android:textSize="@dimen/widget_tile_page_text_size" android:textStyle="bold" />
+</LinearLayout>

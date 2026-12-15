@@ -104,7 +104,13 @@ public final class XtreamClient {
   return base.newBuilder().addPathSegment(kind==Playlist.Kind.TV?"live":kind==Playlist.Kind.FILM?"movie":"series")
    .addPathSegment(username).addPathSegment(password).addPathSegment(id+"."+extension).build().toString();
  }
+ record Episode(String season,String title,Playlist.Channel channel){}
  public List<Playlist.Channel> episodes(Playlist.Channel series) throws IOException {
+  List<Playlist.Channel> result=new ArrayList<>();
+  for(Episode episode:seriesEpisodes(series))result.add(episode.channel());
+  return result;
+ }
+ List<Episode> seriesEpisodes(Playlist.Channel series) throws IOException {
   try {
    JSONObject response=new JSONObject(request("get_series_info",series.seriesId));
    JSONObject episodes=response.optJSONObject("episodes");
@@ -113,14 +119,14 @@ public final class XtreamClient {
    JSONArray seasonList=response.optJSONArray("seasons");
    if(seasonList!=null) for(int i=0;i<seasonList.length();i++) seasons.add(seasonList.getJSONObject(i).optString("season_number"));
    Iterator<String> keys=episodes.keys(); while(keys.hasNext()) seasons.add(keys.next());
-   List<Playlist.Channel> result=new ArrayList<>();
+   List<Episode> result=new ArrayList<>();
    for(String season:seasons) {
     JSONArray entries=episodes.optJSONArray(season); if(entries==null) continue;
     for(int i=0;i<entries.length();i++) {
      JSONObject episode=entries.getJSONObject(i); String id=episode.optString("id",""); if(!id.matches("[0-9]+")) continue;
      String title=episode.optString("title",series.name);
      String label="S"+season+" · E"+episode.optString("episode_num",String.valueOf(i+1))+" · "+title;
-     result.add(new Playlist.Channel(label,streamUrl(Playlist.Kind.SERIES,id,episode.optString("container_extension","mp4")),series.group,Playlist.Kind.SERIES,null,series.logoUrl));
+     result.add(new Episode(season,title,new Playlist.Channel(label,streamUrl(Playlist.Kind.SERIES,id,episode.optString("container_extension","mp4")),series.group,Playlist.Kind.SERIES,null,series.logoUrl)));
     }
    }
    if(result.isEmpty()) throw new PlaylistLoader.Failure(0);

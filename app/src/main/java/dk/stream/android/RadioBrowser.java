@@ -8,9 +8,15 @@ import com.google.gson.stream.*;
 
 /** Public Radio Browser mirrors; only playable entries from the requested country with HTTP(S) streams are retained. */
 public final class RadioBrowser {
+ static final String DEFAULT="https://de1.api.radio-browser.info/";
  private final List<HttpUrl> servers;
  private final OkHttpClient client=new OkHttpClient.Builder().connectTimeout(10,TimeUnit.SECONDS).readTimeout(20,TimeUnit.SECONDS).callTimeout(30,TimeUnit.SECONDS).build();
- public RadioBrowser() {this(Arrays.asList(HttpUrl.get("https://de1.api.radio-browser.info/"),HttpUrl.get("https://nl1.api.radio-browser.info/"),HttpUrl.get("https://at1.api.radio-browser.info/")));}
+ public RadioBrowser() {this(DEFAULT);}
+ RadioBrowser(String address) {this(servers(DrLydCatalog.endpoint(address)));}
+ private static List<HttpUrl> servers(HttpUrl primary){
+  if(!primary.toString().equals(DEFAULT))return Collections.singletonList(primary);
+  return Arrays.asList(primary,HttpUrl.get("https://nl1.api.radio-browser.info/"),HttpUrl.get("https://at1.api.radio-browser.info/"));
+ }
  RadioBrowser(List<HttpUrl> servers) {this.servers=servers;}
  public List<RadioStation> loadDanish() throws IOException {return loadCountry("DK");}
  public List<RadioStation> loadCountry(String country) throws IOException {

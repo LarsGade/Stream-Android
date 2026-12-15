@@ -24,10 +24,10 @@ public class LogoImagesTest {
  private ExecutorService executor;
  @Before public void start() throws Exception {server=new MockWebServer();server.start();executor=Executors.newSingleThreadExecutor();}
  @After public void stop() throws Exception {executor.shutdownNow();server.shutdown();Glide.tearDown();}
- @Test public void mediaArtworkPreservesOriginalLogoTransparency() throws Exception {
+ @Test public void mediaArtworkPreservesSquareRadioLogo() throws Exception {
   byte[] encoded=PlaybackArtwork.local(RuntimeEnvironment.getApplication(),"DR P1");
-  try(InputStream original=RuntimeEnvironment.getApplication().getAssets().open("channel_logos/DR P1.png")) {assertArrayEquals(original.readAllBytes(),encoded);}
-  Bitmap logo=android.graphics.BitmapFactory.decodeByteArray(encoded,0,encoded.length);assertEquals(0,Color.alpha(logo.getPixel(0,0)));assertEquals(283,logo.getWidth());assertEquals(273,logo.getHeight());
+  try(InputStream original=RuntimeEnvironment.getApplication().getAssets().open("channel_logos/P1-firkantet.png")) {assertArrayEquals(original.readAllBytes(),encoded);}
+  Bitmap logo=android.graphics.BitmapFactory.decodeByteArray(encoded,0,encoded.length);assertEquals(255,Color.alpha(logo.getPixel(0,0)));assertEquals(512,logo.getWidth());assertEquals(512,logo.getHeight());
  }
  private int imagePixel(String path) throws Exception {
   GlideUrl model=LogoRequests.model(server.url(path).toString(),server.url("/get.php?username=user&password=secret").toString());

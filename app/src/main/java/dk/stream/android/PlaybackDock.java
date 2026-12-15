@@ -1,12 +1,24 @@
 package dk.stream.android;
-import android.content.Context;
-import android.view.*;
-import android.widget.FrameLayout;
 
-/** Keep playback above the navigation footer on every page. */
+import android.content.Context;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+
+/** Gives the card its own opaque section below the available list area. */
 @android.annotation.SuppressLint("ViewConstructor")
 final class PlaybackDock extends FrameLayout {
- private final View playback;private final int footerHeight;
- PlaybackDock(Context context,PageFooter footer,View playback){super(context);this.playback=playback;footerHeight=Math.round(48*getResources().getDisplayMetrics().density);addView(footer,new LayoutParams(-1,footerHeight,Gravity.BOTTOM));LayoutParams playerPosition=new LayoutParams(-1,-2,Gravity.BOTTOM);playerPosition.bottomMargin=footerHeight;addView(playback,playerPosition);}
- void setOnHome(boolean home){LayoutParams params=(LayoutParams)playback.getLayoutParams();int margin=footerHeight;if(params.bottomMargin!=margin){params.bottomMargin=margin;playback.setLayoutParams(params);}}
+ PlaybackDock(Context context,View player){
+  super(context);
+  setBackgroundColor(0xFF101010);
+  setClipChildren(true);
+  addView(player,new LayoutParams(-1,-2,Gravity.BOTTOM));
+ }
+
+ static void placeBelowContent(LinearLayout page,View player){
+  page.setClipChildren(true);
+  page.setClipToPadding(true);
+  page.addView(new PlaybackDock(page.getContext(),player),new LinearLayout.LayoutParams(-1,-2));
+ }
 }
