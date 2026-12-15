@@ -1,0 +1,77 @@
+package dk.stream.android;
+
+import android.view.View;
+import android.widget.TextView;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+
+import static org.junit.Assert.*;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk=28)
+public class FullscreenOutputButtonsTest {
+ @Test public void unavailableRoutesAreHidden(){
+  var context=new android.view.ContextThemeWrapper(RuntimeEnvironment.getApplication(),R.style.AppTheme);
+  BluetoothOutputButton bluetooth=new BluetoothOutputButton(context);
+  CastOutputButton cast=new CastOutputButton(context);
+
+  assertEquals(View.GONE,bluetooth.getVisibility());
+  assertFalse(bluetooth.isEnabled());
+  assertEquals(View.GONE,cast.getVisibility());
+  assertFalse(cast.isEnabled());
+
+ }
+
+ @Test public void onlyTheFullscreenPlaybackCardHasOutputButtons(){
+  var context=new android.view.ContextThemeWrapper(RuntimeEnvironment.getApplication(),R.style.AppTheme);
+  var mini=new RadioBar(context,()->{});
+  var miniInfo=(android.widget.LinearLayout)mini.getChildAt(0);
+  assertEquals(4,miniInfo.getChildCount());
+
+  var bar=new RadioBar(context,()->{},null,()->{});
+  var info=(android.widget.LinearLayout)bar.getChildAt(0);
+  var outputs=(android.widget.LinearLayout)info.getChildAt(info.getChildCount()-1);
+  assertTrue(outputs.getChildAt(0) instanceof AndroidAutoOutputButton);
+  assertTrue(outputs.getChildAt(1) instanceof BluetoothOutputButton);
+  assertTrue(outputs.getChildAt(2) instanceof CastOutputButton);
+  assertEquals(View.GONE,outputs.getChildAt(0).getVisibility());
+  assertEquals(View.GONE,outputs.getChildAt(1).getVisibility());
+  assertEquals(View.GONE,outputs.getChildAt(2).getVisibility());
+ }
+
+ @Test public void bluetoothAppearsWhenAnAudioDeviceConnects(){
+  var context=RuntimeEnvironment.getApplication();
+  var manager=context.getSystemService(android.media.AudioManager.class);
+  var audio=org.robolectric.Shadows.shadowOf(manager);
+  var headphones=org.robolectric.shadows.AudioDeviceInfoBuilder.newBuilder()
+   .setType(android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP).build();
+  BluetoothOutputButton button=new BluetoothOutputButton(context);
+  assertEquals(View.GONE,button.getVisibility());
+
+  audio.setOutputDevices(java.util.List.of(headphones));
+  org.robolectric.util.ReflectionHelpers.callInstanceMethod(button,"refresh");
+  assertEquals(View.VISIBLE,button.getVisibility());
+  assertTrue(button.isEnabled());
+
+  audio.setOutputDevices(java.util.Collections.emptyList());
+  org.robolectric.util.ReflectionHelpers.callInstanceMethod(button,"refresh");
+  assertEquals(View.GONE,button.getVisibility());
+ }
+
+ @Test public void theBlueCastingLabelFollowsTheIcon(){
+  var context=new android.view.ContextThemeWrapper(RuntimeEnvironment.getApplication(),R.style.AppTheme);
+  CastingStatus status=new CastingStatus(context);
+  status.show(true);
+
+  assertEquals(View.VISIBLE,status.getVisibility());
+  assertTrue(status.getChildAt(0) instanceof android.widget.ImageView);
+  TextView label=(TextView)status.getChildAt(1);
+  assertEquals(context.getString(R.string.casting_status),label.getText().toString());
+  assertEquals(context.getColor(R.color.stream_blue),label.getCurrentTextColor());
+  status.show(false);
+  assertEquals(View.GONE,status.getVisibility());
+ }
+}

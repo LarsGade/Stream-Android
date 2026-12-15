@@ -19,6 +19,14 @@ public final class PlaybackArtwork {
  }
  public static String logoName(Context context,RadioStation station){return bundled(context,station.name)?station.name:station.displayName();}
  public static Object radioModel(Context context,RadioStation station){String asset=LocalChannelLogos.load(context).find(station.name);if(asset==null)asset=LocalChannelLogos.load(context).find(station.displayName());return asset!=null?asset:LogoRequests.model(station.logo,null);}
+ static Object audioFileModel(LocalMedia file){
+  if(file==null||file.folder||!file.audio())return null;
+  if(SaavnMusic.is(file.uri))return SaavnMusic.cover(file.uri);
+  if(RssPodcasts.episode(file.uri))return file.artwork.isEmpty()?null:file.artwork;
+  if(OnlinePodcast.episode(file.uri))return null;
+  String cover=LocalFileArtwork.asset(file);
+  return cover==null?file:cover;
+ }
  public static boolean bundled(Context context,String name) {return LocalChannelLogos.load(context).find(name)!=null;}
  public static byte[] remote(Context context,String url) {
   if(okhttp3.HttpUrl.parse(url)==null) return null;

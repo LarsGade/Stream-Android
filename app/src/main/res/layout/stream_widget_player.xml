@@ -1,0 +1,8 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical">
+ <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+  <ImageView android:id="@id/widget_logo" android:layout_width="@dimen/widget_tile_logo_size" android:layout_height="@dimen/widget_tile_logo_size" android:layout_gravity="start|center_vertical" android:src="@drawable/ic_channel" android:contentDescription="@string/radio_widget_choose" android:scaleType="fitCenter"/>
+ </FrameLayout>
+ <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+  <ImageButton android:tint="@color/playback_press_widget" android:id="@id/widget_play" android:layout_width="@dimen/widget_tile_transport_size" android:layout_height="@dimen/widget_tile_transport_size" android:layout_gravity="center" android:padding="0dp" android:background="@android:color/transparent" android:src="@drawable/ic_widget_play" android:contentDescription="@string/play_action" android:scaleType="fitCenter"/>
+ </FrameLayout>
+</LinearLayout>

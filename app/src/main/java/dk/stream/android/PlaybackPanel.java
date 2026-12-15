@@ -16,19 +16,48 @@ import com.google.android.gms.cast.framework.CastSession;
 @androidx.media3.common.util.UnstableApi
 public final class PlaybackPanel extends FrameLayout {
  public interface Actions {
-  void togglePlayback();void stopPlayback();void toggleFullscreen();void volumeFailed();
-  boolean playing();boolean fullscreen();CastSession castSession();default FavoriteLists.Item downloadItem(){return null;}default boolean recordingAvailable(){return false;}default boolean recording(){return false;}default void toggleRecording(){}default boolean backupAvailable(){return false;}default void switchBackup(){}default boolean liveChannel(){return false;}default void goLive(){}default void chooseCast(){}default boolean pictureInPicture(){return false;}
+  default void pickSubtitle(){}
+  default String programme(){return "";}
+  default boolean audioModeAvailable(){return false;}
+  default void playAudioOnly(){}
+  void togglePlayback();void toggleFullscreen();void volumeFailed();
+  boolean playing();boolean fullscreen();CastSession castSession();default void openPlayingList(){}default FavoriteLists.Item downloadItem(){return null;}default boolean recordingAvailable(){return false;}default boolean recording(){return false;}default void toggleRecording(){}default boolean backupAvailable(){return false;}default void switchBackup(){}default boolean liveChannel(){return false;}default void goLive(){}default Object castCover(){return null;}default void chooseCast(){}default boolean pictureInPicture(){return false;}
  }
  public final PlayerView video;
+ private final CastingArtwork castingArtwork;
+ private final LinearLayout fullscreenCast;
+ private final ImageView fullscreenCover;
+ private final CastingStatus fullscreenCastingStatus;
+ private final PlaybackCoverState fullscreenCoverState=new PlaybackCoverState();
+ private final androidx.media3.ui.SubtitleView externalCues;
+ private SrtSubtitles externalSubtitle;
+ private String subtitleKey="",renderedCue="";
+ private int externalOffset;
+ private String appliedCastUrl;
+ private final Runnable castSubtitleUpdate=()->updateCastSubtitle();
+ private final Runnable subtitleTick;
+ private Runnable createSubtitleTick(){return new Runnable(){
+  @Override public void run(){
+   Player player=video.getPlayer();
+   boolean local=player!=null&&actions.castSession()==null&&hasExternalSubtitle();
+   if(video.getSubtitleView()!=null)video.getSubtitleView().setVisibility(local?INVISIBLE:VISIBLE);
+   String cue=local?externalSubtitle.cueAt(player.getCurrentPosition()-externalOffset*100L):"";
+   if(!cue.equals(renderedCue)){
+    renderedCue=cue;
+    externalCues.setCues(cue.isEmpty()?java.util.Collections.emptyList():
+     java.util.Collections.singletonList(new androidx.media3.common.text.Cue.Builder().setText(cue).build()));
+   }
+   if(local)postDelayed(this,100);
+  }
+ };}
  private final Actions actions;
  private final AudioManager audio;
- private final ImageButton play,stop,mute,fullscreen,settings,back;
+ private final ImageButton play,mute,fullscreen,settings,back,rewind,forward,audioMode;
  private final SeekBar timeline;
- private final TextView title,time;
+ private final TextView title,programme,time;
  private boolean liveWasPaused;private long liveBaseline=androidx.media3.common.C.TIME_UNSET;
  private int restoreVolume;
  private final LinearLayout controls,outputs,buttons,progress;
- private int compactControlsWidth;
  private final CastOutputButton castOutput;
  private boolean fullscreenMode,tracking;private int outputCutoutTop,outputCutoutRight;
  private final Runnable hideControls=()->hideControls();
@@ -40,17 +69,59 @@ public final class PlaybackPanel extends FrameLayout {
   super(context);this.actions=actions;audio=(AudioManager)context.getSystemService(Context.AUDIO_SERVICE);setBackgroundColor(Color.BLACK);
   video=new PlayerView(context);video.setUseController(false);video.setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER);
   addView(video,new FrameLayout.LayoutParams(-1,-1));
+  externalCues=new androidx.media3.ui.SubtitleView(context);
+  externalCues.setUserDefaultStyle();externalCues.setUserDefaultTextSize();
+  addView(externalCues,new FrameLayout.LayoutParams(-1,-1));
+  subtitleTick=createSubtitleTick();
+  castingArtwork=new CastingArtwork(context);
+  castingArtwork.setVisibility(GONE);
+  addView(castingArtwork,new FrameLayout.LayoutParams(-1,-1));
+  fullscreenCast=new LinearLayout(context);
+  fullscreenCast.setOrientation(LinearLayout.VERTICAL);
+  fullscreenCast.setGravity(Gravity.CENTER);
+  fullscreenCast.setBackgroundColor(Color.BLACK);
+  fullscreenCast.setPadding(dp(48),dp(52),dp(48),dp(64));
+  fullscreenCast.setVisibility(GONE);
+  fullscreenCover=new ImageView(context);
+  fullscreenCover.setScaleType(ImageView.ScaleType.FIT_CENTER);
+  fullscreenCover.setOnClickListener(view->actions.openPlayingList());
+  fullscreenCast.addView(fullscreenCover,new LinearLayout.LayoutParams(-1,0,1));
+  fullscreenCastingStatus=new CastingStatus(context);
+  fullscreenCast.addView(fullscreenCastingStatus,new LinearLayout.LayoutParams(-1,-2));
+  addView(fullscreenCast,new FrameLayout.LayoutParams(-1,-1));
+  fullscreenCast.setOnClickListener(view->{if(controlsVisible())hideControls();else showControls();});
   video.setOnClickListener(view->{if(controlsVisible()) hideControls();else showControls();});
   video.setOnTouchListener((view,event)->{if(event.getActionMasked()==MotionEvent.ACTION_UP) view.performClick();return true;});
   controls=new LinearLayout(context);controls.setOrientation(LinearLayout.VERTICAL);controls.setBackgroundColor(0xDD101010);
   title=new TextView(context);title.setTextColor(Color.WHITE);title.setTextSize(13);title.setSingleLine();title.setOnLongClickListener(view->{FavoriteLists.Item item=actions.downloadItem();if(!MediaDownloads.eligible(item))return false;MediaDownloads.show(title,getContext(),item);return true;});title.setPadding(dp(12),dp(4),dp(12),0);controls.addView(title);
-  buttons=new LinearLayout(context);buttons.setGravity(Gravity.CENTER_VERTICAL);controls.addView(buttons,new LinearLayout.LayoutParams(-1,dp(44)));
-  play=button(buttons,R.drawable.ic_play,R.string.play_action,actions::togglePlayback);
-  stop=button(buttons,R.drawable.ic_stop,R.string.stop_action,actions::stopPlayback);
+  programme=new TextView(context);
+  programme.setTextColor(0xFFAAAAAA);
+  programme.setTextSize(13);
+  programme.setPadding(dp(12),0,dp(12),0);
+  PlaybackBarTitle.enable(programme);
+  programme.setVisibility(GONE);
+  controls.addView(programme);
+  buttons=new LinearLayout(context);
+  buttons.setGravity(Gravity.CENTER);
+  controls.addView(buttons,new LinearLayout.LayoutParams(-1,dp(60)));
   mute=button(buttons,R.drawable.ic_volume,R.string.mute_action,this::toggleMute);
+  backup=button(buttons,R.drawable.ic_tv_backup,R.string.tv_backup_next,actions::switchBackup);
+  backup.setVisibility(GONE);
+  record=button(buttons,R.drawable.ic_record,R.string.record_tv,actions::toggleRecording);
+  record.setImageTintMode(android.graphics.PorterDuff.Mode.SRC_ATOP);
+  record.setImageTintList(PlaybackPressFeedback.colors(Color.TRANSPARENT));
+  record.setVisibility(GONE);
+  rewind=button(buttons,R.drawable.ic_rewind_10,R.string.seek_back_10,()->skip(-1));
+  play=button(buttons,R.drawable.ic_primary_play,R.string.play_action,actions::togglePlayback);
+  play.setPadding(dp(14),dp(14),dp(14),dp(14));
+  play.setImageTintList(android.content.res.ColorStateList.valueOf(Color.BLACK));
+  play.setBackground(getContext().getDrawable(R.drawable.widget_queue_play_background));
+  play.setScaleX(0.95f);
+  play.setScaleY(0.95f);
+  forward=button(buttons,R.drawable.ic_forward_10,R.string.seek_forward_10,()->skip(1));
   fullscreen=button(buttons,R.drawable.ic_fullscreen,R.string.fullscreen_action,actions::toggleFullscreen);
-  backup=button(buttons,R.drawable.ic_tv_backup,R.string.tv_backup_next,actions::switchBackup);backup.setVisibility(GONE);
-  record=button(buttons,R.drawable.ic_record,R.string.record_tv,actions::toggleRecording);record.setVisibility(GONE);
+  audioMode=button(buttons,R.drawable.ic_video_audio_only,R.string.video_audio_only,actions::playAudioOnly);
+  audioMode.setVisibility(GONE);
   progress=new LinearLayout(context);progress.setGravity(Gravity.CENTER_VERTICAL);progress.setPadding(dp(8),0,dp(8),0);controls.addView(progress,new LinearLayout.LayoutParams(-1,dp(44)));
   time=new TextView(context);time.setTextColor(Color.LTGRAY);time.setTextSize(11);progress.addView(time);
   timeline=new SeekBar(context);timeline.setMax(1000);timeline.setProgressTintList(android.content.res.ColorStateList.valueOf(0xFF3686FF));timeline.setThumbTintList(android.content.res.ColorStateList.valueOf(0xFF3686FF));timeline.setContentDescription(context.getString(R.string.seek_position));progress.addView(timeline,new LinearLayout.LayoutParams(0,-1,1));
@@ -59,11 +130,11 @@ public final class PlaybackPanel extends FrameLayout {
    public void onStartTrackingTouch(SeekBar bar) {tracking=true;removeCallbacks(hideControls);}
    public void onStopTrackingTouch(SeekBar bar) {tracking=false;scheduleHide();}
   });
-  settings=new ImageButton(context);settings.setImageResource(R.drawable.ic_settings);settings.setImageTintList(android.content.res.ColorStateList.valueOf(Color.LTGRAY));settings.setBackground(controlBackground());settings.setContentDescription(context.getString(R.string.player_settings));settings.setPadding(dp(8),dp(8),dp(8),dp(8));buttons.addView(settings,new LinearLayout.LayoutParams(0,-1,1));settings.setOnClickListener(this::showSettings);
+  settings=new ImageButton(context);settings.setImageResource(R.drawable.ic_settings);settings.setImageTintList(android.content.res.ColorStateList.valueOf(Color.LTGRAY));settings.setBackgroundColor(Color.TRANSPARENT);PlaybackPressFeedback.apply(settings);settings.setContentDescription(context.getString(R.string.player_settings));settings.setPadding(dp(8),dp(8),dp(8),dp(8));buttons.addView(settings,new LinearLayout.LayoutParams(0,dp(44)));settings.setOnClickListener(this::showSettings);
   addView(controls,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
-  back=new ImageButton(context);back.setImageResource(R.drawable.ic_back);back.setContentDescription(UiText.text("Tilbage"));back.setImageTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));back.setBackgroundColor(Color.TRANSPARENT);back.setPadding(dp(12),dp(12),dp(12),dp(12));FrameLayout.LayoutParams backPosition=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.START);backPosition.setMargins(dp(8),dp(8),dp(8),dp(8));addView(back,backPosition);back.setVisibility(GONE);back.setOnClickListener(view->{if(actions.fullscreen())actions.toggleFullscreen();});
-  outputs=new LinearLayout(context);outputs.setGravity(Gravity.CENTER_VERTICAL);outputs.setBackgroundColor(Color.TRANSPARENT);outputs.addView(new BluetoothOutputButton(context),new LinearLayout.LayoutParams(dp(48),dp(48)));
-  castOutput=new CastOutputButton(context){@Override public boolean performClick(){if(android.os.Build.VERSION.SDK_INT>=37&&context instanceof android.app.Activity&&context.checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")!=android.content.pm.PackageManager.PERMISSION_GRANTED){((android.app.Activity)context).requestPermissions(new String[]{"android.permission.ACCESS_LOCAL_NETWORK"},7301);return true;}return super.performClick();}};castOutput.setBackgroundColor(Color.TRANSPARENT);outputs.addView(castOutput,new LinearLayout.LayoutParams(dp(48),dp(48)));FrameLayout.LayoutParams outputPosition=new FrameLayout.LayoutParams(-2,dp(48),Gravity.TOP|Gravity.END);outputPosition.setMargins(0,0,0,0);addView(outputs,outputPosition);
+  back=new ImageButton(context);back.setImageResource(R.drawable.ic_expand_more);back.setContentDescription(UiText.text("Tilbage"));back.setImageTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));back.setBackgroundColor(Color.TRANSPARENT);PlaybackPressFeedback.apply(back);back.setPadding(dp(12),dp(12),dp(12),dp(12));FrameLayout.LayoutParams backPosition=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.START);backPosition.setMargins(dp(8),dp(8),dp(8),dp(8));addView(back,backPosition);back.setVisibility(GONE);back.setOnClickListener(view->{if(actions.fullscreen())actions.toggleFullscreen();});
+  outputs=new LinearLayout(context);outputs.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);outputs.setBackgroundColor(Color.TRANSPARENT);outputs.addView(new AndroidAutoOutputButton(context),new LinearLayout.LayoutParams(dp(40),dp(48)));outputs.addView(new BluetoothOutputButton(context),new LinearLayout.LayoutParams(dp(40),dp(48)));
+  castOutput=new CastOutputButton(context){@Override public boolean performClick(){if(android.os.Build.VERSION.SDK_INT>=37&&context instanceof android.app.Activity&&context.checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")!=android.content.pm.PackageManager.PERMISSION_GRANTED){((android.app.Activity)context).requestPermissions(new String[]{"android.permission.ACCESS_LOCAL_NETWORK"},7301);return true;}return super.performClick();}};castOutput.setBackgroundColor(Color.TRANSPARENT);outputs.addView(castOutput,new LinearLayout.LayoutParams(dp(40),dp(48)));FrameLayout.LayoutParams outputPosition=new FrameLayout.LayoutParams(-2,dp(48),Gravity.TOP|Gravity.RIGHT);outputPosition.setMargins(0,0,0,0);addView(outputs,outputPosition);
   androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(this,(view,insets)->{
    androidx.core.graphics.Insets cutout=insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.displayCutout());
    controls.setPadding(fullscreenMode?cutout.left:0,0,fullscreenMode?cutout.right:0,fullscreenMode?cutout.bottom:0);FrameLayout.LayoutParams position=(FrameLayout.LayoutParams)back.getLayoutParams();position.setMarginStart(dp(8)+cutout.left);position.topMargin=dp(8)+cutout.top;back.setLayoutParams(position);outputCutoutTop=cutout.top;outputCutoutRight=cutout.right;positionOutputs();return insets;
@@ -72,50 +143,127 @@ public final class PlaybackPanel extends FrameLayout {
  }
  @Override protected void onMeasure(int widthSpec,int heightSpec) {
   if(!fullscreenMode && MeasureSpec.getMode(heightSpec)!=MeasureSpec.EXACTLY) heightSpec=MeasureSpec.makeMeasureSpec(dp(210),MeasureSpec.EXACTLY);
-  int width=MeasureSpec.getSize(widthSpec);if(!fullscreenMode&&width>0)compactControlsWidth=width;
-  int reference=compactControlsWidth>0?compactControlsWidth:Math.min(getResources().getDisplayMetrics().widthPixels,getResources().getDisplayMetrics().heightPixels);int rowWidth=fullscreenMode?Math.min(Math.max(0,width-controls.getPaddingLeft()-controls.getPaddingRight()),reference):-1;LinearLayout.LayoutParams buttonPosition=(LinearLayout.LayoutParams)buttons.getLayoutParams();if(buttonPosition.width!=rowWidth){buttonPosition.width=rowWidth;buttonPosition.gravity=Gravity.CENTER_HORIZONTAL;buttons.setLayoutParams(buttonPosition);}
+  int visibleCount=0;
+  for(int index=0;index<buttons.getChildCount();index++){
+   if(buttons.getChildAt(index).getVisibility()!=GONE)visibleCount++;
+  }
+  int available=Math.max(0,MeasureSpec.getSize(widthSpec)-controls.getPaddingLeft()-controls.getPaddingRight());
+  int slotWidth=Math.min(dp(fullscreenMode?66:56),available/Math.max(1,visibleCount));
+  for(int index=0;index<buttons.getChildCount();index++){
+   View button=buttons.getChildAt(index);
+   LinearLayout.LayoutParams position=(LinearLayout.LayoutParams)button.getLayoutParams();
+   int diameter=Math.min(dp(56),slotWidth);
+   position.width=button==play?diameter:slotWidth;
+   position.height=button==play?diameter:dp(44);
+   // Reserve one equal-width slot for the round button, including its side margins.
+   int extra=slotWidth-position.width;
+   position.leftMargin=extra/2;
+   position.rightMargin=extra-position.leftMargin;
+  }
   super.onMeasure(widthSpec,heightSpec);
  }
- private android.graphics.drawable.Drawable controlBackground() {return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x663686FF),null,new android.graphics.drawable.ColorDrawable(Color.WHITE));}
  private int dp(int value) {return Math.round(value*getResources().getDisplayMetrics().density);}
  private ImageButton button(LinearLayout row,int icon,int label,Runnable click) {
-  ImageButton button=new ImageButton(getContext());button.setImageResource(icon);button.setContentDescription(getContext().getString(label));button.setPadding(dp(8),dp(8),dp(8),dp(8));button.setBackground(controlBackground());
-  row.addView(button,new LinearLayout.LayoutParams(0,-1,1));button.setOnClickListener(view->{click.run();if(controlsVisible()) scheduleHide();});return button;
+  ImageButton button=new ImageButton(getContext());button.setImageResource(icon);button.setContentDescription(getContext().getString(label));button.setPadding(dp(8),dp(8),dp(8),dp(8));button.setBackgroundColor(Color.TRANSPARENT);PlaybackPressFeedback.apply(button);
+  row.addView(button,new LinearLayout.LayoutParams(0,dp(44)));button.setOnClickListener(view->{click.run();if(controlsVisible()) scheduleHide();});return button;
  }
  public void setTitle(CharSequence name) {if(!android.text.TextUtils.equals(title.getText(),name)){liveWasPaused=false;liveBaseline=androidx.media3.common.C.TIME_UNSET;}title.setText(name);}
  public androidx.mediarouter.app.MediaRouteButton castButton(){return castOutput;}
  public boolean controlsVisible() {return controls.getVisibility()==VISIBLE;}
- public void showControls() {controls.setVisibility(VISIBLE);outputs.setVisibility(VISIBLE);refresh();removeCallbacks(progressTick);post(progressTick);scheduleHide();}
- public void hideControls() {removeCallbacks(hideControls);removeCallbacks(progressTick);controls.setVisibility(GONE);outputs.setVisibility(GONE);back.setVisibility(GONE);video.hideController();}
+ public void showControls() {controls.setVisibility(VISIBLE);refresh();removeCallbacks(progressTick);post(progressTick);scheduleHide();}
+ public void hideControls() {removeCallbacks(hideControls);removeCallbacks(progressTick);controls.setVisibility(GONE);back.setVisibility(GONE);video.hideController();}
  public void fullscreenLayout(boolean enabled) {
   fullscreenMode=enabled;outputs.setBackgroundColor(Color.TRANSPARENT);castOutput.setBackgroundColor(Color.TRANSPARENT);controls.setPadding(0,0,0,0);positionOutputs();
   video.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
   hideControls();requestLayout();refresh();
  }
- private void positionOutputs(){FrameLayout.LayoutParams position=(FrameLayout.LayoutParams)outputs.getLayoutParams();position.topMargin=fullscreenMode?dp(8)+outputCutoutTop:0;position.setMarginEnd(fullscreenMode?dp(8)+outputCutoutRight:0);outputs.setLayoutParams(position);}
+ private void positionOutputs(){FrameLayout.LayoutParams position=(FrameLayout.LayoutParams)outputs.getLayoutParams();position.topMargin=fullscreenMode?dp(8)+outputCutoutTop:0;position.rightMargin=fullscreenMode?dp(8)+outputCutoutRight:0;outputs.setLayoutParams(position);}
  private void scheduleHide() {removeCallbacks(hideControls);if(!tracking && controlsVisible()) postDelayed(hideControls,2500);}
  @Override public boolean dispatchTouchEvent(MotionEvent event) {
   if(event.getActionMasked()==MotionEvent.ACTION_DOWN) removeCallbacks(hideControls);
   boolean handled=super.dispatchTouchEvent(event);
   if(event.getActionMasked()==MotionEvent.ACTION_UP || event.getActionMasked()==MotionEvent.ACTION_CANCEL) scheduleHide();return handled;
  }
- @Override protected void onDetachedFromWindow() {removeCallbacks(hideControls);removeCallbacks(progressTick);super.onDetachedFromWindow();}
+ @Override protected void onDetachedFromWindow() {removeCallbacks(hideControls);removeCallbacks(progressTick);removeCallbacks(subtitleTick);removeCallbacks(castSubtitleUpdate);super.onDetachedFromWindow();}
  private void showSettings(View anchor) {
-  Player player=video.getPlayer();if(player==null || actions.castSession()!=null) return;
+  Player player=video.getPlayer();boolean casting=actions.castSession()!=null;if(!casting&&player==null)return;
   removeCallbacks(hideControls);
   PopupMenu menu=new StablePopupMenu(getContext(),anchor);
-  menu.getMenu().add(0,1,0,R.string.playback_speed);menu.getMenu().add(0,2,1,R.string.subtitles);menu.getMenu().add(0,3,2,R.string.audio_track);
+  menu.getMenu().add(0,2,0,R.string.subtitles);
+  if(!casting)menu.getMenu().add(0,3,1,R.string.audio_track);
   menu.setOnMenuItemClickListener(item->{
-   if(item.getItemId()==1) {
-    float[] speeds={0.5f,0.75f,1f,1.25f,1.5f,2f};String[] labels={"0,5×","0,75×","1×","1,25×","1,5×","2×"};
-    int selected=2;for(int i=0;i<speeds.length;i++) if(speeds[i]==player.getPlaybackParameters().speed) selected=i;
-    new androidx.appcompat.app.AlertDialog.Builder(getContext()).setTitle(R.string.playback_speed).setSingleChoiceItems(UiText.labels(labels),selected,(dialog,which)->{player.setPlaybackSpeed(speeds[which]);dialog.dismiss();scheduleHide();}).setNegativeButton(android.R.string.cancel,null).show();
-   } else {
-    int type=item.getItemId()==2?androidx.media3.common.C.TRACK_TYPE_TEXT:androidx.media3.common.C.TRACK_TYPE_AUDIO;
-    new androidx.media3.ui.TrackSelectionDialogBuilder(getContext(),getContext().getString(type==androidx.media3.common.C.TRACK_TYPE_TEXT?R.string.subtitles:R.string.audio_track),player,type).setShowDisableOption(type==androidx.media3.common.C.TRACK_TYPE_TEXT).build().show();
-   }
+   int type=item.getItemId()==2?androidx.media3.common.C.TRACK_TYPE_TEXT:androidx.media3.common.C.TRACK_TYPE_AUDIO;
+   if(type==androidx.media3.common.C.TRACK_TYPE_TEXT)showSubtitles(player);
+   else new androidx.media3.ui.TrackSelectionDialogBuilder(getContext(),getContext().getString(R.string.audio_track),player,type).build().show();
    return true;
   });menu.setOnDismissListener(ignored->scheduleHide());menu.show();
+ }
+ private void showSubtitles(Player player){
+  SubtitleTiming timing=SubtitleTiming.forPlayer(player);
+  FolderSourceView form=new FolderSourceView(getContext());
+  androidx.appcompat.app.AlertDialog dialog=new androidx.appcompat.app.AlertDialog.Builder(getContext())
+   .setTitle(R.string.subtitles).setView(form).setPositiveButton(android.R.string.ok,null).create();
+  form.button(form.content,R.string.subtitle_add_srt,()->{dialog.dismiss();actions.pickSubtitle();});
+  if(hasExternalSubtitle())form.button(form.content,R.string.subtitle_remove_srt,()->{
+   externalSubtitle=null;
+   externalOffset=0;
+   refreshExternalCues();
+   updateCastSubtitle();
+   dialog.dismiss();
+  });
+  if(player!=null&&actions.castSession()==null)form.button(form.content,R.string.subtitle_track,()->{
+   dialog.dismiss();
+   new androidx.media3.ui.TrackSelectionDialogBuilder(getContext(),getContext().getString(R.string.subtitles),
+    player,androidx.media3.common.C.TRACK_TYPE_TEXT).setShowDisableOption(true).build().show();
+  });
+  if(timing!=null||hasExternalSubtitle()){
+   TextView value=new TextView(getContext());
+   value.setTextColor(Color.WHITE);
+   value.setGravity(Gravity.CENTER);
+   Runnable update=()->value.setText(getContext().getString(R.string.subtitle_offset,(hasExternalSubtitle()?externalOffset:timing==null?0:timing.offset())/10f));
+   form.content.addView(value,new LinearLayout.LayoutParams(-1,dp(40)));
+   LinearLayout adjustments=form.actions();
+   form.button(adjustments,"−",()->{adjustSubtitle(player,timing,-1);update.run();});
+   form.button(adjustments,"+",()->{adjustSubtitle(player,timing,1);update.run();});
+   update.run();
+  }
+  dialog.show();
+ }
+ private boolean hasExternalSubtitle(){
+  return externalSubtitle!=null&&subtitleKey.equals(currentSubtitleKey());
+ }
+ String currentSubtitleKey(){
+  if(actions.castSession()!=null)return CastPlayback.historyKey(getContext());
+  Player player=video.getPlayer();
+  return player==null||player.getCurrentMediaItem()==null?"":player.getCurrentMediaItem().mediaId;
+ }
+ void setExternalSubtitle(String key,SrtSubtitles subtitles){
+  if(key.isEmpty()||!key.equals(currentSubtitleKey()))return;
+  if(!key.equals(subtitleKey))externalOffset=0;
+  subtitleKey=key;
+  externalSubtitle=subtitles;
+  refreshExternalCues();
+  updateCastSubtitle();
+ }
+ private void adjustSubtitle(Player player,SubtitleTiming timing,int direction){
+  if(!hasExternalSubtitle()){
+   if(timing!=null)timing.adjust(player,direction);
+   return;
+  }
+  externalOffset+=direction;
+  refreshExternalCues();
+  removeCallbacks(castSubtitleUpdate);
+  if(actions.castSession()!=null)postDelayed(castSubtitleUpdate,500);
+ }
+ private void refreshExternalCues(){
+  removeCallbacks(subtitleTick);
+  subtitleTick.run();
+ }
+ private void updateCastSubtitle(){
+  var remote=CastPlayback.remote(getContext());
+  if(actions.castSession()==null||remote==null||remote.getMediaInfo()==null)return;
+  appliedCastUrl=remote.getMediaInfo().getContentId();
+  CastSubtitles.apply(getContext(),hasExternalSubtitle()?externalSubtitle:null,externalOffset);
  }
  private long duration() {
   CastSession session=actions.castSession();
@@ -130,6 +278,9 @@ public final class PlaybackPanel extends FrameLayout {
   CastSession session=actions.castSession();
   if(session!=null && session.getRemoteMediaClient()!=null) return !session.getRemoteMediaClient().isLiveStream() && duration()>0;
   Player player=video.getPlayer();return player!=null && player.isCurrentMediaItemSeekable() && duration()>0;
+ }
+ private void skip(int direction) {
+  seekTo(AudioSeek.target(position(),duration(),direction));
  }
  private void seekTo(long value) {
   if(!seekable()) return;long target=Math.max(0,Math.min(duration(),value));CastSession session=actions.castSession();
@@ -149,27 +300,74 @@ public final class PlaybackPanel extends FrameLayout {
   if(target!=androidx.media3.common.C.TIME_UNSET)liveBaseline=target;else if(liveBaseline==androidx.media3.common.C.TIME_UNSET&&player!=null&&player.isPlaying()&&offset!=androidx.media3.common.C.TIME_UNSET)liveBaseline=offset;
   return liveWasPaused||offset!=androidx.media3.common.C.TIME_UNSET&&liveBaseline!=androidx.media3.common.C.TIME_UNSET&&offset>liveBaseline+5000;
  }
- private void refreshRecording(){boolean active=actions.recording();record.setVisibility(actions.recordingAvailable()?VISIBLE:GONE);record.setImageResource(active?R.drawable.ic_record_stop:R.drawable.ic_record);record.setContentDescription(getContext().getString(active?R.string.stop_recording:R.string.record_tv));play.setEnabled(!active);stop.setEnabled(!active);backup.setEnabled(!active);for(int index=0;index<outputs.getChildCount();index++)outputs.getChildAt(index).setEnabled(!active);}
+ private void refreshRecording(){boolean active=actions.recording();record.setVisibility(actions.recordingAvailable()?VISIBLE:GONE);record.setImageResource(active?R.drawable.ic_record_stop:R.drawable.ic_record);record.setContentDescription(getContext().getString(active?R.string.stop_recording:R.string.record_tv));play.setEnabled(!active);backup.setEnabled(!active);for(int index=0;index<outputs.getChildCount();index++)outputs.getChildAt(index).setEnabled(!active);}
  private void refreshProgress() {
   refreshRecording();
-  boolean isLive=liveChannel();progress.setVisibility(isLive?GONE:VISIBLE);if(isLive){time.setText("");return;}
-  boolean enabled=seekable();timeline.setEnabled(enabled);
+  boolean isLive=liveChannel();
+  boolean enabled=!isLive&&seekable();
+  rewind.setVisibility(isLive?GONE:VISIBLE);
+  forward.setVisibility(isLive?GONE:VISIBLE);
+  rewind.setEnabled(enabled);
+  forward.setEnabled(enabled);
+  rewind.setAlpha(enabled?1f:0.35f);
+  forward.setAlpha(enabled?1f:0.35f);
+  progress.setVisibility(isLive?GONE:VISIBLE);
+  if(isLive){time.setText("");return;}
+  timeline.setEnabled(enabled);
   if(!tracking) timeline.setProgress(enabled?(int)(position()*1000/Math.max(1,duration())):0);
-  time.setText(enabled?getContext().getString(R.string.playback_time,clock(position()),clock(duration())):getContext().getString(R.string.live));
+  time.setText(duration()>0?getContext().getString(R.string.playback_time,clock(position()),clock(duration())):"");
+ }
+ private void updateCastingArtwork(){
+  CastSession session=actions.castSession();
+  boolean casting=session!=null;
+  castingArtwork.setVisibility(casting&&!fullscreenMode?VISIBLE:GONE);
+  fullscreenCast.setVisibility(casting&&fullscreenMode?VISIBLE:GONE);
+  fullscreenCastingStatus.show(casting&&fullscreenMode);
+  if(!casting||!fullscreenMode)return;
+  var remote=session.getRemoteMediaClient();
+  var media=remote==null?null:remote.getMediaInfo();
+  var metadata=media==null?null:media.getMetadata();
+  Object cover=CastPlayback.phoneArtwork(getContext());
+  if(cover==null&&metadata!=null&&!metadata.getImages().isEmpty())cover=metadata.getImages().get(0).getUrl();
+  if(cover==null)cover=actions.castCover();
+  int fallback=R.drawable.ic_video;
+  String key=media==null?"":media.getContentId();
+  FavoriteLists.Item item=CastPlayback.downloadItem(getContext());
+  if(item!=null&&item.file!=null&&!item.file.podcastCoverKey.isEmpty()){
+   cover=PodcastFolderCovers.playbackCover(getContext(),item.file);
+   key=PodcastFolderCovers.playbackCoverIdentity(getContext(),item.file);
+   fallback=R.drawable.ic_podcast_white;
+  }
+  if(!fullscreenCoverState.update(key,cover,fallback))return;
+  com.bumptech.glide.Glide.with(getContext()).load(fullscreenCoverState.model())
+   .fallback(fallback).placeholder(fallback).error(fallback).fitCenter().into(fullscreenCover);
  }
  public void refresh() {
+  String currentProgramme=actions.programme();
+  PlaybackBarTitle.update(programme,currentProgramme);
+  programme.setVisibility(currentProgramme.isEmpty()?GONE:VISIBLE);
+  updateCastingArtwork();
+  audioMode.setVisibility(actions.audioModeAvailable()?VISIBLE:GONE);
   backup.setVisibility(actions.backupAvailable()?VISIBLE:GONE);
   record.setVisibility(actions.recordingAvailable()?VISIBLE:GONE);record.setImageResource(actions.recording()?R.drawable.ic_record_stop:R.drawable.ic_record);record.setContentDescription(getContext().getString(actions.recording()?R.string.stop_recording:R.string.record_tv));
   back.setVisibility(controlsVisible()&&fullscreenMode&&actions.fullscreen()&&!actions.pictureInPicture()?VISIBLE:GONE);
-  boolean playing=actions.playing(),live=liveChannel();stop.setVisibility(live?GONE:VISIBLE);play.setImageResource(playing?(live?R.drawable.ic_stop:R.drawable.ic_pause):R.drawable.ic_play);play.setContentDescription(getContext().getString(playing?(live?R.string.stop_action:R.string.pause_action):R.string.play_action));
-  fullscreen.setEnabled(actions.castSession()==null);fullscreen.setImageResource(actions.fullscreen()?R.drawable.ic_fullscreen_exit:R.drawable.ic_fullscreen);fullscreen.setContentDescription(getContext().getString(actions.fullscreen()?R.string.exit_fullscreen:R.string.fullscreen_action));
+  boolean playing=actions.playing();
+  play.setImageResource(playing?R.drawable.ic_primary_pause:R.drawable.ic_primary_play);
+  play.setContentDescription(getContext().getString(playing?R.string.pause_action:R.string.play_action));
+  fullscreen.setEnabled(true);fullscreen.setImageResource(actions.fullscreen()?R.drawable.ic_fullscreen_exit:R.drawable.ic_fullscreen);fullscreen.setContentDescription(getContext().getString(actions.fullscreen()?R.string.exit_fullscreen:R.string.fullscreen_action));
   try {
    CastSession session=actions.castSession();int level;
    if(session!=null) {level=session.isMute()?0:(int)Math.round(session.getVolume()*100);mute.setEnabled(true);}
    else {level=audio.getStreamVolume(AudioManager.STREAM_MUSIC);mute.setEnabled(!audio.isVolumeFixed());}
    mute.setImageResource(level==0?R.drawable.ic_mute:R.drawable.ic_volume);mute.setContentDescription(getContext().getString(level==0?R.string.unmute_action:R.string.mute_action));
   } catch(IllegalStateException e) {actions.volumeFailed();}
-  settings.setEnabled(video.getPlayer()!=null && actions.castSession()==null);refreshProgress();
+  var remote=actions.castSession()==null?null:actions.castSession().getRemoteMediaClient();
+  if(remote==null)appliedCastUrl=null;
+  else if(hasExternalSubtitle()&&remote.getMediaInfo()!=null&&!java.util.Objects.equals(appliedCastUrl,remote.getMediaInfo().getContentId()))
+   updateCastSubtitle();
+  settings.setEnabled(video.getPlayer()!=null||remote!=null&&remote.getMediaInfo()!=null);
+  outputs.setVisibility(actions.pictureInPicture()?GONE:VISIBLE);
+  refreshExternalCues();refreshProgress();
  }
  public void toggleMute() {
   try {

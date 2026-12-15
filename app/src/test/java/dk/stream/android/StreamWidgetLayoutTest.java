@@ -1,0 +1,103 @@
+package dk.stream.android;
+
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import java.util.Arrays;
+import java.util.Collections;
+import static org.junit.Assert.*;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk=28)
+public class StreamWidgetLayoutTest {
+ @Test
+ @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+ public void longProgrammeTitlesAdvanceAcrossTheWidget(){
+  var paint=new android.text.TextPaint();
+  paint.setTextSize(16);
+  String title="Morgen på P1 med dagens nyheder";
+  var frames=RadioWidgetProgramme.frames(title,paint,paint.measureText("Morgen på P1 "));
+  assertTrue(frames.size()>1);
+  assertTrue(title.startsWith(frames.get(0)));
+  assertTrue(title.endsWith(frames.get(frames.size()-1)));
+  assertEquals(java.util.List.of("P1"),RadioWidgetProgramme.frames("P1",paint,100));
+ }
+ @Test public void marqueeRepeatsTheWholeTitleAtBothEndsOfTheAnimation(){
+  String half="Morgen på P1     ";
+  assertEquals(half+half,RadioWidgetProgramme.repeatTitle("Morgen på P1"));
+ }
+ @Test public void radioCardScalesWithAvailableSpace(){
+  assertEquals(1f,RadioQueueWidgetProvider.cardScale(250,140),0.02f);
+  assertEquals(1.5f,RadioQueueWidgetProvider.cardScale(360,205),0.01f);
+  assertEquals(1f,RadioQueueWidgetProvider.cardScale(0,0),0f);
+ }
+ @Test public void standaloneRadioCardShowsStationAndKeepsItsOwnBorderSetting()throws Exception{
+  var context=RuntimeEnvironment.getApplication();
+  var station=new RadioStation("card-station","Radio Test","https://example.com/radio","");
+  int id=86;
+  RadioQueueWidgetPreferences.bind(context,id,java.util.List.of(station.id),false);
+  assertFalse(RadioQueueWidgetPreferences.showBorder(context,id));
+  var widget=RadioQueueWidgetProvider.views(context,id,station,null,1).apply(context,new FrameLayout(context));
+  assertEquals("Radio Test",((android.widget.TextView)widget.findViewById(R.id.widget_station_name)).getText().toString());
+  assertNotNull(widget.findViewById(R.id.widget_play));
+  assertEquals(android.view.View.GONE,widget.findViewById(R.id.widget_programme).getVisibility());
+  RadioQueueWidgetPreferences.bind(context,id,java.util.List.of(station.id),true);
+  assertTrue(RadioQueueWidgetPreferences.showBorder(context,id));
+ }
+
+ @Test public void mixedTilesKeepTheirIndependentWidthsAfterSaving() throws Exception {
+  StreamWidgetLayout layout=new StreamWidgetLayout();
+  layout.put(0,new StreamWidgetLayout.Tile(StreamWidgetLayout.Kind.PAGE,"Podcast",Collections.emptyList()));
+  layout.put(2,new StreamWidgetLayout.Tile(StreamWidgetLayout.Kind.STATION,"",Collections.singletonList("p1")));
+  layout.put(4,new StreamWidgetLayout.Tile(StreamWidgetLayout.Kind.QUEUE,"",Arrays.asList("p1","p2")));
+  assertFalse(layout.fits(1,StreamWidgetLayout.Kind.STATION));
+  assertFalse(layout.fits(3,StreamWidgetLayout.Kind.PLAYER));
+  assertFalse(layout.fits(6,StreamWidgetLayout.Kind.STATION));
+
+  StreamWidgetLayout restored=StreamWidgetLayout.read(layout.json());
+  assertEquals("Podcast",restored.at(0).page);
+  assertEquals(Collections.singletonList("p1"),restored.at(2).stations);
+  assertEquals(Arrays.asList("p1","p2"),restored.at(4).stations);
+
+  var context=RuntimeEnvironment.getApplication();
+  var widget=StreamWidgetProvider.views(context,42,restored,new Library())
+   .apply(context,new FrameLayout(context));
+  int margin=context.getResources().getDimensionPixelSize(R.dimen.stream_widget_side_padding);
+  assertEquals(margin,widget.getPaddingLeft());
+  assertEquals(margin,widget.getPaddingRight());
+  LinearLayout top=widget.findViewById(R.id.stream_widget_top);
+  LinearLayout bottom=widget.findViewById(R.id.stream_widget_bottom);
+  assertEquals(3,top.getChildCount());
+  assertEquals(1,bottom.getChildCount());
+  assertEquals(2f,((LinearLayout.LayoutParams)top.getChildAt(0).getLayoutParams()).weight,0f);
+  assertEquals(1f,((LinearLayout.LayoutParams)top.getChildAt(1).getLayoutParams()).weight,0f);
+  assertEquals(4f,((LinearLayout.LayoutParams)bottom.getChildAt(0).getLayoutParams()).weight,0f);
+  assertNotNull(top.getChildAt(0).findViewById(R.id.page_widget_name));
+ }
+ @Test public void logosShareTheSameSizeAndLeadingEdge(){
+  var context=RuntimeEnvironment.getApplication();
+  var inflater=android.view.LayoutInflater.from(context);
+  int[] layouts={R.layout.stream_widget_station,R.layout.stream_widget_player,R.layout.stream_widget_queue,R.layout.stream_widget_page};
+  int[] widths={1,2,4,2};
+  for(int i=0;i<layouts.length;i++){
+   android.view.View tile=inflater.inflate(layouts[i],null);
+   int width=80*widths[i], height=80;
+   tile.measure(android.view.View.MeasureSpec.makeMeasureSpec(width,android.view.View.MeasureSpec.EXACTLY),
+    android.view.View.MeasureSpec.makeMeasureSpec(height,android.view.View.MeasureSpec.EXACTLY));
+   tile.layout(0,0,width,height);
+   android.view.View logo=tile.findViewById(i==3?R.id.page_widget_icon:R.id.widget_logo);
+   int left=0,top=0;
+   for(android.view.View part=logo;part!=tile;part=(android.view.View)part.getParent()){
+    left+=part.getLeft();
+    top+=part.getTop();
+   }
+   assertEquals(0,left);
+   assertEquals(context.getResources().getDimensionPixelSize(R.dimen.widget_tile_logo_size),logo.getWidth());
+   assertEquals(40,top+logo.getHeight()/2f,1f);
+  }
+ }
+}

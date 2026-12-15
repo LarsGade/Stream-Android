@@ -23,7 +23,7 @@ public final class FavoriteListView extends ListView {
  public void cancelFavoriteGesture(){}
  public void addReorderActions(PopupMenu menu,int position){
   if(listener==null||!listener.canReorder())return;
-  if(position>0)menu.getMenu().add(0,8101,10,"Flyt op").setOnMenuItemClickListener(item->{listener.move(position,position-1);listener.commit();return true;});
-  if(position<getCount()-1)menu.getMenu().add(0,8102,11,"Flyt ned").setOnMenuItemClickListener(item->{listener.move(position,position+1);listener.commit();return true;});
+  if(position>0)menu.getMenu().add(0,8101,MediaMenuOrder.MOVE_UP,UiText.text("Flyt op")).setOnMenuItemClickListener(item->{listener.move(position,position-1);listener.commit();return true;});
+  if(position<getCount()-1)menu.getMenu().add(0,8102,MediaMenuOrder.MOVE_DOWN,UiText.text("Flyt ned")).setOnMenuItemClickListener(item->{listener.move(position,position+1);listener.commit();return true;});
  }
 }

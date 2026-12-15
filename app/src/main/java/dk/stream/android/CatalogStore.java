@@ -13,6 +13,9 @@ final class CatalogStore {
   byte[] digest=MessageDigest.getInstance("SHA-256").digest(source.id.getBytes(StandardCharsets.UTF_8));StringBuilder name=new StringBuilder();for(byte b:digest)name.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
   File folder=new File(context.getFilesDir(),"stream_catalogs");if(!folder.isDirectory()&&!folder.mkdirs())throw new IOException("Catalog directory");return new AtomicFile(new File(folder,name+".bin"));
  }
+ long age(Library.Source source,long now){
+  try{return now-file(source).getBaseFile().lastModified();}catch(Exception unavailable){return Long.MAX_VALUE;}
+ }
  synchronized Catalog load(Library.Source source){
   try(InputStream raw=file(source).openRead()){
    int length=raw.read();if(length!=12)throw new IOException("Invalid encryption header");byte[] iv=new byte[length];new DataInputStream(raw).readFully(iv);

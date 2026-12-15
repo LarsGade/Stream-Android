@@ -1,0 +1,34 @@
+package dk.stream.android;
+
+import android.content.Context;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+final class CastingStatus extends LinearLayout {
+ CastingStatus(Context context){
+  super(context);
+  setGravity(Gravity.CENTER);
+  setVisibility(GONE);
+  float density=getResources().getDisplayMetrics().density;
+  int blue=context.getColor(R.color.stream_blue);
+  int size=Math.round(20*density);
+  ImageView icon=new ImageView(context);
+  icon.setImageResource(R.drawable.ic_cast_output);
+  icon.setColorFilter(blue);
+  icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+  addView(icon,new LayoutParams(size,size));
+
+  TextView label=new TextView(context);
+  label.setText(R.string.casting_status);
+  label.setTextColor(blue);
+  label.setTextSize(16);
+  LayoutParams space=new LayoutParams(-2,-2);
+  space.setMarginStart(Math.round(6*density));
+  addView(label,space);
+ }
+
+ void show(boolean casting){setVisibility(casting?VISIBLE:GONE);}
+}

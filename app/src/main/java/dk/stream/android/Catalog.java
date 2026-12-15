@@ -11,7 +11,7 @@ public final class Catalog {
  public List<String> groups(Playlist.Kind kind) { return new ArrayList<>(groups.get(kind)); }
  public List<Playlist.Channel> filter(Playlist.Kind kind,String group,String query) {
   List<Playlist.Channel> result=new ArrayList<>(); String q=query.toLowerCase(Locale.ROOT);
-  for(var item:items) if(item.kind==kind && (group==null || group.equals(item.group)) && (item.name+" "+item.group).toLowerCase(Locale.ROOT).contains(q)) result.add(item);
+  for(var item:items) if(item.kind==kind && (group==null || group.equals(item.group)) && SearchQuery.matches(item.name,item.name+" "+item.group,q)) result.add(item);
   return result;
  }
 }

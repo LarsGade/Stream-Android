@@ -15,4 +15,21 @@ public final class LocalQueue {
   if(selected.folder || !selected.supported()) throw new IllegalArgumentException("Media file required");
   entries=Collections.unmodifiableList(files);start=index;
  }
+ boolean matchesOrder(LocalQueue other) {
+  if(other==null||entries.size()!=other.entries.size())return false;
+  for(int index=0;index<entries.size();index++){
+   LocalMedia file=entries.get(index),previous=other.entries.get(index);
+   if(!file.uri.equals(previous.uri)||!file.podcastCoverKey.equals(previous.podcastCoverKey))return false;
+  }
+  return true;
+ }
+
+ boolean selectedFromCloud() {
+  return PcloudDocument.is(entries.get(start).uri);
+ }
+
+ LocalQueue forCastReceiver() {
+  LocalMedia selected=entries.get(start);
+  return selectedFromCloud()?new LocalQueue(Collections.singletonList(selected),selected):this;
+ }
 }

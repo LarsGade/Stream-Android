@@ -6,6 +6,23 @@ import static org.junit.Assert.*;
 
 public class LocalQueueTest {
  private LocalMedia file(String id,boolean audio) {return new LocalMedia("content://docs/"+id,id+(audio?".mp3":".mp4"),audio?"audio/mpeg":"video/mp4",false);}
+ @Test public void cloudCastSendsOnlySelectedFileWhileKeepingNavigationOrder() {
+  LocalMedia first=file("first",false),next=file("next",false);
+  LocalMedia selected=new LocalMedia("content://"+PcloudDocument.AUTHORITY+"/selected","selected.mp4","video/mp4",false);
+  LocalQueue queue=new LocalQueue(Arrays.asList(first,selected,next),selected);
+
+  LocalQueue receiver=queue.forCastReceiver();
+  assertEquals(Collections.singletonList(selected),receiver.entries);
+  assertEquals(0,receiver.start);
+  assertSame(next,queue.entries.get(queue.start+1));
+ }
+
+ @Test public void localCastRetainsReceiverQueue() {
+  LocalMedia first=file("first",false),next=file("next",false);
+  LocalQueue queue=new LocalQueue(Arrays.asList(first,next),first);
+  assertSame(queue,queue.forCastReceiver());
+ }
+
  @Test public void startsAtSelectedFileAndRetainsMixedListOrder() {
   LocalMedia a=file("first",true),b=file("second",false),c=file("third",true),folder=new LocalMedia("content://docs/tree","Folder","",true);
   LocalQueue queue=new LocalQueue(Arrays.asList(folder,a,b,c),b);

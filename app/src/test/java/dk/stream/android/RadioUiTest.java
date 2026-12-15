@@ -31,8 +31,8 @@ public class RadioUiTest {
  private List<TextView> texts(View view) {List<TextView> result=new ArrayList<>();if(view instanceof TextView) result.add((TextView)view);if(view instanceof ViewGroup) for(int i=0;i<((ViewGroup)view).getChildCount();i++) result.addAll(texts(((ViewGroup)view).getChildAt(i)));return result;}
  @Test public void p4RegionsUseBundledLogo() {
   LocalChannelLogos logos=LocalChannelLogos.load(activity);
-  for(String name:Arrays.asList("P4", "DR P4 København", "p4 nordjylland", "DR P4 Fyn (128 kbps)")) assertEquals("file:///android_asset/channel_logos/DR P4.png",logos.find(name));
-  assertEquals("file:///android_asset/channel_logos/DR P3.png",logos.find("DR P3"));
+  for(String name:Arrays.asList("P4", "DR P4 København", "p4 nordjylland", "DR P4 Fyn (128 kbps)")) assertEquals("file:///android_asset/channel_logos/P4-firkantet.png",logos.find(name));
+  assertEquals("file:///android_asset/channel_logos/P3-firkantet.png",logos.find("DR P3"));
  }
  @Test public void fixedBarHasOneIconAndHidesAfterStop() {
   RadioBar bar=new RadioBar(activity,()->{});assertEquals(View.GONE,bar.getVisibility());
@@ -96,6 +96,23 @@ public class RadioUiTest {
   widget=RadioWidgetProvider.views(activity,21,null).apply(activity.getApplicationContext(),new FrameLayout(activity.getApplicationContext()));assertEquals(activity.getString(R.string.radio_widget_choose),widget.findViewById(R.id.widget_play).getContentDescription().toString());
   new RadioWidgetProvider().onDeleted(activity,new int[]{21});assertEquals("",RadioWidgetProvider.favoriteId(activity,21));assertEquals("b",RadioWidgetProvider.favoriteId(activity,22));
  }
+ @Test public void stationRowsShowTheCurrentProgrammeInGrey()throws Exception{
+  var previous=ReflectionHelpers.getStaticField(DrRadioGuide.class,"schedule");
+  var time=java.time.Instant.now();
+  var schedule=DrRadioGuide.parse("""
+   [{"type":"Live","title":"Morgen på P1","startTime":"%s","endTime":"%s","channel":{"slug":"p1","title":"P1"}}]
+   """.formatted(time.minusSeconds(60),time.plusSeconds(60)));
+  try{
+   ReflectionHelpers.setStaticField(DrRadioGuide.class,"schedule",schedule);
+   library.addRadio(new RadioStation("programme","DR P1","https://example.com/p1",""));
+   panel.open(true);
+   FavoriteListView list=ReflectionHelpers.getField(panel,"list");
+   var labels=texts(list.getAdapter().getView(0,null,list));
+   assertEquals("DR P1",labels.get(0).getText().toString());
+   assertEquals("Morgen på P1",labels.get(1).getText().toString());
+   assertEquals(0xFFAAAAAA,labels.get(1).getCurrentTextColor());
+  }finally{ReflectionHelpers.setStaticField(DrRadioGuide.class,"schedule",previous);}
+ }
  @Test public void replacementLogosAndRadioPlayingIndicatorUseTheCurrentStation() {
   assertEquals(47,LocalChannelLogos.load(activity).size());assertNull(LocalChannelLogos.load(activity).find("P1"));assertNotNull(LocalChannelLogos.load(activity).find("DR P1"));
   for(TextView text:texts(panel)) assertNotEquals("Radio Browser",text.getText().toString());
@@ -103,7 +120,7 @@ public class RadioUiTest {
   org.robolectric.android.controller.ServiceController<RadioPlaybackService> serviceController=Robolectric.buildService(RadioPlaybackService.class).create();RadioPlaybackService service=serviceController.get();
   androidx.media3.exoplayer.ExoPlayer original=org.robolectric.util.ReflectionHelpers.getField(service,"player");
   java.util.concurrent.atomic.AtomicBoolean audible=new java.util.concurrent.atomic.AtomicBoolean(true);
-  androidx.media3.exoplayer.ExoPlayer fake=(androidx.media3.exoplayer.ExoPlayer)java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{androidx.media3.exoplayer.ExoPlayer.class},(proxy,method,args)->method.getName().equals("isPlaying")?audible.get():null);
+  androidx.media3.exoplayer.ExoPlayer fake=(androidx.media3.exoplayer.ExoPlayer)java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{androidx.media3.exoplayer.ExoPlayer.class},(proxy,method,args)->switch(method.getName()){case "isPlaying"->audible.get();case "getPlaybackState"->androidx.media3.common.Player.STATE_READY;default->null;});
   try {
    ReflectionHelpers.setField(service,"current",library.findRadio("a"));ReflectionHelpers.setField(service,"player",fake);
    FavoriteListView list=ReflectionHelpers.getField(panel,"list");View first=list.getAdapter().getView(0,null,list),other=list.getAdapter().getView(1,null,list);

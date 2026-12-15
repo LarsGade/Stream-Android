@@ -29,7 +29,8 @@ public final class RadioWideWidgetProvider extends AppWidgetProvider {
   Long retry=retryAfter.get(key);if(retry!=null&&android.os.SystemClock.elapsedRealtime()<retry)return;
   Object model=PlaybackArtwork.radioModel(context,station);if(model==null)return;
   final String stationId=station.id;Context app=context.getApplicationContext();
-  CustomTarget<Bitmap> target=new CustomTarget<Bitmap>(192,192){
+  int pixels=Math.min(384,context.getResources().getDimensionPixelSize(R.dimen.widget_tile_logo_size));
+  CustomTarget<Bitmap> target=new CustomTarget<Bitmap>(pixels,pixels){
    public void onResourceReady(Bitmap resource,Transition<? super Bitmap> transition){
     Bitmap copy=resource.copy(Bitmap.Config.ARGB_8888,false);if(copy!=null)images.put(key,copy);retryAfter.remove(key);
     if(copy!=null&&owns(app,id)&&stationId.equals(RadioWidgetProvider.favoriteId(app,id))){RemoteViews patch=new RemoteViews(app.getPackageName(),R.layout.radio_widget_wide);patch.setImageViewBitmap(R.id.widget_logo,copy);try{AppWidgetManager.getInstance(app).partiallyUpdateAppWidget(id,patch);}catch(RuntimeException ignored){}}
@@ -44,8 +45,8 @@ public final class RadioWideWidgetProvider extends AppWidgetProvider {
  private static void clearRequest(Context context,int id){CustomTarget<Bitmap> target=requests.remove(id);requestKeys.remove(id);if(target!=null)Glide.with(context.getApplicationContext()).clear(target);}
  static RemoteViews views(Context context,int id,RadioStation station,Bitmap image){
   RemoteViews views=new RemoteViews(context.getPackageName(),R.layout.radio_widget_wide);views.setImageViewResource(R.id.widget_logo,R.drawable.ic_channel);if(image!=null)views.setImageViewBitmap(R.id.widget_logo,image);
-  boolean playing=station!=null&&RadioPlaybackService.playing(station.id);views.setImageViewResource(R.id.widget_play,playing?R.drawable.ic_widget_stop:R.drawable.ic_widget_play);
-  views.setContentDescription(R.id.widget_logo,station==null?context.getString(R.string.radio_favorites_empty):station.displayName());views.setContentDescription(R.id.widget_play,context.getString(playing?R.string.stop_action:R.string.play_action));
+  boolean playing=station!=null&&RadioPlaybackService.widgetPlaying(context,station.id);views.setImageViewResource(R.id.widget_play,playing?R.drawable.ic_widget_pause:R.drawable.ic_widget_play);
+  views.setContentDescription(R.id.widget_logo,station==null?context.getString(R.string.radio_favorites_empty):station.displayName());views.setContentDescription(R.id.widget_play,context.getString(playing?R.string.pause_action:R.string.play_action));
   PendingIntent action=null;
   if(station!=null){Intent toggle=RadioPlaybackService.internalIntent(context,RadioPlaybackService.WIDE_WIDGET_TOGGLE).setData(Uri.parse("stream://radio-wide/play/"+id)).putExtra("favoriteId",station.id).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id);action=android.os.Build.VERSION.SDK_INT>=26?PendingIntent.getForegroundService(context,id,toggle,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE):PendingIntent.getService(context,id,toggle,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
   views.setOnClickPendingIntent(R.id.widget_root,action);views.setOnClickPendingIntent(R.id.widget_logo,action);views.setOnClickPendingIntent(R.id.widget_play,action);views.setBoolean(R.id.widget_play,"setEnabled",station!=null);

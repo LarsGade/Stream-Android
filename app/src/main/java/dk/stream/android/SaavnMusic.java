@@ -13,7 +13,7 @@ final class SaavnMusic {
  static int favoriteVersion;
  static boolean is(String uri){try{java.net.URI value=java.net.URI.create(uri);return "content".equals(value.getScheme())&&AUTHORITY.equals(value.getAuthority())&&value.getPath().startsWith("/song/");}catch(Exception invalid){return false;}}
  static String id(String uri){Uri value=Uri.parse(uri);String id=value.getLastPathSegment();if(!AUTHORITY.equals(value.getAuthority())||value.getPathSegments().size()!=2||id==null||!id.matches("[A-Za-z0-9_-]{1,128}"))throw new IllegalArgumentException("Ugyldig musikreference.");return id;}
- static LocalMedia media(SaavnSong song){String type=AudiusApi.owns(song.id)||song.stream.toLowerCase(Locale.ROOT).contains(".mp3")?"audio/mpeg":"audio/mp4";return new LocalMedia(new Uri.Builder().scheme("content").authority(AUTHORITY).appendPath("song").appendPath(song.id).build().toString(),song.title+(type.equals("audio/mpeg")?".mp3":".m4a"),type,false);}
+ static LocalMedia media(SaavnSong song){String type=AudiusApi.owns(song.id)||song.stream.toLowerCase(Locale.ROOT).contains(".mp3")?"audio/mpeg":"audio/mp4";return new LocalMedia(new Uri.Builder().scheme("content").authority(AUTHORITY).appendPath("song").appendPath(song.id).build().toString(),song.title+(type.equals("audio/mpeg")?".mp3":".m4a"),type,false,"",false,"",song.duration*1000);}
  static Uri cover(String songUri){return new Uri.Builder().scheme("content").authority(AUTHORITY).appendPath("cover").appendPath(id(songUri)).build();}
  static List<SaavnSong> cached(Context context){load(context);return new ArrayList<>(songs.values());}
  static SaavnSong peek(String id){return songs.get(id);}

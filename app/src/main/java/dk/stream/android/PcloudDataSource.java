@@ -18,14 +18,17 @@ public final class PcloudDataSource implements DataSource {
   original=spec.uri;
   if(SaavnMusic.is(spec.uri.toString())){SaavnSong song=SaavnMusic.resolve(context,SaavnMusic.id(spec.uri.toString()),false);active=new OkHttpDataSource.Factory(SaavnApi.STREAM).createDataSource();spec=spec.buildUpon().setUri(Uri.parse(song.stream)).build();}
   else if(PcloudDocument.is(spec.uri.toString())){
-   try{PcloudAccount account=new LibraryStore(context).load().pcloud;okhttp3.HttpUrl url=PcloudDocument.url(account,spec.uri.toString());active=new OkHttpDataSource.Factory(new WebDavClient(account).streamClient()).createDataSource();spec=spec.buildUpon().setUri(Uri.parse(url.toString())).build();}
-   catch(Exception invalid){throw new IOException("Log på Pcloud-kontoen igen for at afspille filen.");}
+   try{PcloudAccount account=new LibraryStore(context).cloudAccount();okhttp3.HttpUrl url=PcloudDocument.url(account,spec.uri.toString());active=new OkHttpDataSource.Factory(new WebDavClient(account).streamClient()).createDataSource();spec=spec.buildUpon().setUri(Uri.parse(url.toString())).build();}
+   catch(Exception invalid){throw new IOException("Log på Pcloud-kontoen igen for at afspille filen.",invalid);}
+  }else if(OnlinePodcast.episode(spec.uri.toString())){
+   spec=spec.buildUpon().setUri(Uri.parse(OnlinePodcast.audioUrl(spec.uri))).build();
+   active=fallback.createDataSource();
   }else active=fallback.createDataSource();
   for(TransferListener listener:listeners)active.addTransferListener(listener);
   try{return active.open(spec);}catch(IOException error){try{active.close();}catch(IOException ignored){}active=null;throw error;}
  }
  @Override public int read(byte[] buffer,int offset,int length) throws IOException {if(active==null)throw new IOException("Afspilleren er lukket.");return active.read(buffer,offset,length);}
- @Override public Uri getUri(){return original;}
+ @Override public Uri getUri(){return original!=null&&active!=null&&(OnlinePodcast.episode(original.toString())||PcloudDocument.is(original.toString()))?active.getUri():original;}
  @Override public Map<String,List<String>> getResponseHeaders(){return active==null?Collections.emptyMap():active.getResponseHeaders();}
  @Override public void close() throws IOException {if(active!=null)try{active.close();}finally{active=null;original=null;}}
 }

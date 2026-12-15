@@ -6,7 +6,6 @@ final class BluetoothResumeState<T> {
  void interrupted(T value){if(owner==value&&eligible)pending=value;}
  void paused(T value){if(pending==value)pending=null;if(owner==value)eligible=false;}
  boolean eligible(){return owner!=null&&eligible;}
- void cancelPending(){pending=null;}
  void stopped(T value){if(owner==value){owner=null;eligible=false;}if(pending==value)pending=null;}
  T owner(){return owner;}
  T pending(){return pending;}

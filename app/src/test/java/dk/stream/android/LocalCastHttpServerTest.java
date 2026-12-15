@@ -30,6 +30,23 @@ public class LocalCastHttpServerTest {
   HttpURLConnection connection=(HttpURLConnection)url.openConnection();connection.setConnectTimeout(3000);connection.setReadTimeout(3000);
   try{assertEquals(200,connection.getResponseCode());assertEquals("image/png",connection.getContentType());assertEquals(png.length,connection.getContentLength());try(InputStream input=connection.getInputStream()){assertArrayEquals(png,input.readAllBytes());}}finally{connection.disconnect();}
  }
+ @Test public void hlsManifestAndDeferredSegmentsShareAPathAndHaveKnownLengths()throws Exception{
+  byte[] manifest="#EXTM3U\nsegment-0.ts\n".getBytes(StandardCharsets.US_ASCII);
+  URL playlist=new URL(server.addNamed("test","stream.m3u8",()->new ByteArrayInputStream(manifest),
+   manifest.length,"application/vnd.apple.mpegurl"));
+  int[] resolves={0};
+  server.addNamedDeferred("test","segment-0.ts",()->{
+   resolves[0]++;
+   return new LocalCastHttpServer.Media(offset->new ByteArrayInputStream(new byte[]{'a','b','c'},(int)offset,3-(int)offset),3,"video/mp2t");
+  });
+  assertTrue(request("GET",playlist.getPath(),"").endsWith("segment-0.ts\n"));
+  assertEquals(0,resolves[0]);
+  URL segment=new URL(playlist,"segment-0.ts");
+  String response=request("GET",segment.getPath(),"Range: bytes=1-\r\n");
+  assertTrue(response.contains("Content-Length: 2"));
+  assertTrue(response.endsWith("bc"));
+  assertEquals(1,resolves[0]);
+ }
  @Test public void stopsServingWhenClosed() throws Exception {server.close();try{String response=request("GET",url.getPath(),"");assertFalse(response.startsWith("HTTP/1.1 200"));assertFalse(response.contains("0123456789"));}catch(IOException expected){}}
  @Test public void cloudSeekingIsForwardedToTheRemoteOpener() throws Exception {
   long[] offset={-1};url=new URL(server.addRange(position->{offset[0]=position;return new ByteArrayInputStream("0123456789".substring((int)position).getBytes(StandardCharsets.US_ASCII));},10,"video/mp4"));String result=request("GET",url.getPath(),"Range: bytes=6-8\r\n");assertEquals(6,offset[0]);assertTrue(result.endsWith("678"));assertTrue(result.contains("Content-Range: bytes 6-8/10"));

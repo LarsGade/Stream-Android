@@ -21,8 +21,9 @@ final class OpenSpotSaavnApi {
  static HttpUrl endpoint(String address){HttpUrl url=HttpUrl.parse(address==null?"":address.trim());if(url==null||!url.username().isEmpty()||!url.password().isEmpty()||url.query()!=null||url.fragment()!=null)throw new IllegalArgumentException("Angiv en gyldig HTTP/HTTPS-adresse uden login eller søgeparametre.");return url;}
  static boolean owns(String id){return id!=null&&id.startsWith(PREFIX);}
  static final class Page {
-  final List<SaavnSong> songs;final boolean hasMore;
-  Page(List<SaavnSong> songs,boolean more){this.songs=songs;this.hasMore=more;}
+  final List<SaavnSong> songs;final boolean hasMore;final String cover;
+  Page(List<SaavnSong> songs,boolean more){this(songs,more,"");}
+  Page(List<SaavnSong> songs,boolean more,String cover){this.songs=songs;this.hasMore=more;this.cover=cover;}
   String summary(int count){return count+" resultater";}
  }
  Page searchMusic(String query,int page)throws IOException{
@@ -37,8 +38,9 @@ final class OpenSpotSaavnApi {
  }
  static final int SONG=0,ARTIST=1,ALBUM=2;
  static final class Entity {
-  final int type;final String id,name,detail,image;
-  Entity(int type,String id,String name,String detail,String image){this.type=type;this.id=id;this.name=name;this.detail=detail;this.image=image;}
+  final int type;final String id,name,detail,image;final boolean danishArtist;
+  Entity(int type,String id,String name,String detail,String image){this(type,id,name,detail,image,false);}
+  Entity(int type,String id,String name,String detail,String image,boolean danishArtist){this.danishArtist=danishArtist;this.type=type;this.id=id;this.name=name;this.detail=detail;this.image=image;}
  }
  static final class EntityPage {
   final List<Entity> items;final boolean hasMore;
@@ -56,7 +58,7 @@ final class OpenSpotSaavnApi {
    String id=item.optString("id",item.optString(type==ARTIST?"artistId":"albumid",""));String name=SaavnSong.text(item.optString("name",item.optString("title","")));
    if(!id.matches("[A-Za-z0-9_-]{1,100}")||name.isEmpty()||!seen.add(id))continue;
    String detail=type==ARTIST?"Kunstner":"Album";if(type==ALBUM){String year=item.optString("year","");if(!year.isEmpty())detail+=" · "+year;}
-   items.add(new Entity(type,id,name,detail,image(item.optString("image",item.optString("artistImage","")))));
+   items.add(new Entity(type,id,name,detail,image(item.optString("image",item.optString("artistImage",""))),type==ARTIST&&DanishMusic.artist(item,name)));
   }
   int total=response.optInt("total",-1);return new EntityPage(items,total>=0?(long)(page+1)*20<total:rows.length()>=20);
  }
@@ -68,7 +70,11 @@ final class OpenSpotSaavnApi {
   List<SaavnSong> songs=new ArrayList<>();Set<String> seen=new HashSet<>();
   for(int i=0;i<rows.length();i++){try{SaavnSong song=parse(rows.getJSONObject(i),false);if(seen.add(song.id))songs.add(song);}catch(JSONException ignored){}}
   JSONObject response=data.optJSONObject("response");if(response==null)response=data;JSONObject top=response.optJSONObject("topSongs");int total=top==null?response.optInt("total_songs",response.optInt("song_count",response.optInt("total",-1))):top.optInt("total",-1);
-  return new Page(songs,entity.type==ARTIST&&(total>=0?(long)(page+1)*50<total:rows.length()>=50));
+  String cover=image(response.optString("image",response.optString("artistImage","")));
+  JSONObject artistPage=response.optJSONObject("artistPage");
+  if(cover.isEmpty()&&entity.type==ARTIST&&artistPage!=null)
+   cover=image(artistPage.optString("image",artistPage.optString("artistImage","")));
+  return new Page(songs,entity.type==ARTIST&&(total>=0?(long)(page+1)*50<total:rows.length()>=50),cover);
  }
  private static JSONArray collectionRows(JSONObject value,int depth){
   if(depth>3)return null;for(String key:new String[]{"songs","topSongs","list"}){JSONArray rows=value.optJSONArray(key);if(rows!=null)return rows;}
@@ -94,12 +100,15 @@ final class OpenSpotSaavnApi {
   String id=item.getString("id");if(!id.matches("[A-Za-z0-9_-]{1,100}"))throw new JSONException("Invalid ID");
   JSONObject more=item.optJSONObject("more_info");if(more==null)more=new JSONObject();JSONObject map=more.optJSONObject("artistMap"),artists=item.optJSONObject("artists");
   JSONArray primary=map==null?null:map.optJSONArray("primary_artists");if(primary==null&&artists!=null)primary=artists.optJSONArray("primary");
-  List<String> names=new ArrayList<>();if(primary!=null)for(int i=0;i<primary.length();i++){JSONObject artist=primary.optJSONObject(i);if(artist!=null&&!artist.optString("name").isEmpty())names.add(SaavnSong.text(artist.optString("name")));}
+  boolean danish=false;List<String> names=new ArrayList<>();if(primary!=null)for(int i=0;i<primary.length();i++){JSONObject artist=primary.optJSONObject(i);if(artist!=null&&!artist.optString("name").isEmpty()){String name=SaavnSong.text(artist.optString("name"));names.add(name);danish|=DanishMusic.artist(artist,name);}}
+  JSONObject firstArtist=primary==null?null:primary.optJSONObject(0);
+  String artistId=firstArtist==null?"":firstArtist.optString("id",firstArtist.optString("artistId",""));
+  if(!artistId.matches("[A-Za-z0-9_-]{1,100}"))artistId="";
   String artist=names.isEmpty()?SaavnSong.text(item.optString("primary_artists","")):join(names);
   String title=SaavnSong.text(item.optString("title",item.optString("song","")));if(title.isEmpty())throw new JSONException("Missing title");
   String image=item.optString("image","").replaceFirst("^http://","https://").replace("150x150","500x500").replace("50x50","500x500");HttpUrl cover=HttpUrl.parse(image);if(cover==null)image="";
   String media="";if(stream){media=decodeMedia(more.optString("encrypted_media_url"));if("true".equalsIgnoreCase(more.optString("320kbps"))){HttpUrl url=HttpUrl.get(media);String path=url.encodedPath();if(path.endsWith("_96.mp4"))media=url.newBuilder().encodedPath(path.substring(0,path.length()-7)+"_320.mp4").build().toString();}}
-  return new SaavnSong(PREFIX+id,title,artist,SaavnSong.text(more.optString("album",item.optString("album",""))),image,media,more.optLong("duration",item.optLong("duration",0)),more.optString("album_id",more.optString("albumid",item.optString("albumid",""))));
+  return new SaavnSong(PREFIX+id,title,artist,SaavnSong.text(more.optString("album",item.optString("album",""))),image,media,more.optLong("duration",item.optLong("duration",0)),more.optString("album_id",more.optString("albumid",item.optString("albumid",""))),danish||(names.isEmpty()&&DanishMusic.known(artist)),artistId,names.isEmpty()?"":names.get(0));
  }
  private static String join(List<String> values){StringBuilder result=new StringBuilder();for(String value:values){if(result.length()>0)result.append(", ");result.append(value);}return result.toString();}
  /** Decode the API's obfuscated media address using the format also implemented by OpenSpot. */

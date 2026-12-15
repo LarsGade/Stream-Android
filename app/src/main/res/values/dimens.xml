@@ -1,0 +1,12 @@
+<resources>
+ <dimen name="page_heading_height">48dp</dimen>
+ <dimen name="search_choice_vertical_padding">2dp</dimen>
+ <dimen name="widget_tile_logo_size">65.52dp</dimen>
+ <dimen name="widget_tile_transport_size">36.855dp</dimen>
+ <dimen name="widget_queue_play_size">55.2825dp</dimen>
+ <dimen name="widget_tile_play_padding">15.35dp</dimen>
+ <dimen name="widget_tile_page_text_size">18sp</dimen>
+ <dimen name="widget_tile_small_transport_size">36dp</dimen>
+ <dimen name="widget_tile_small_transport_padding">6dp</dimen>
+ <dimen name="stream_widget_side_padding">15dp</dimen>
+</resources>
