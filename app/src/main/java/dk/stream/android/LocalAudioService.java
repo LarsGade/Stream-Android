@@ -49,6 +49,8 @@ public final class LocalAudioService extends MediaSessionService {
    if(!cover.isEmpty())info.setArtworkUri(android.net.Uri.parse(cover));
    metadata=info.build();
   }
+  if(entry.audio())metadata=metadata.buildUpon()
+   .setArtworkData(PlaybackArtwork.audioPlaceholder(entry),MediaMetadata.PICTURE_TYPE_FRONT_COVER).build();
   MediaItem.Builder item=new MediaItem.Builder().setMediaId(entry.uri).setUri(entry.uri).setMediaMetadata(metadata);
   if(DrLydCatalog.HLS.equals(entry.mime))item.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8);
   return item.build();
@@ -101,7 +103,7 @@ public final class LocalAudioService extends MediaSessionService {
  }
 
  private void loadMusicArtwork(LocalMedia file){
-  if(player.getCurrentMediaItem()==null||player.getCurrentMediaItem().mediaMetadata.artworkData!=null)return;
+  if(player.getCurrentMediaItem()==null)return;
   int generation=musicArtworkGeneration;
   musicArtwork.execute(()->{
    if(generation!=musicArtworkGeneration)return;

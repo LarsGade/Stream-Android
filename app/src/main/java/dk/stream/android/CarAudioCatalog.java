@@ -253,6 +253,7 @@ final class CarAudioCatalog {
   if(file.folder&&(file.podcast||OnlinePodcast.collection(file.uri)))
    metadata.setArtworkUri(CarArtworkProvider.podcastFolder(id(file),PodcastFolderCovers.generation(context)));
   else if(!cover.isEmpty())metadata.setArtworkUri(android.net.Uri.parse(cover));
+  if(playable)metadata.setArtworkData(PlaybackArtwork.audioPlaceholder(file),MediaMetadata.PICTURE_TYPE_FRONT_COVER);
   MediaItem.Builder result=new MediaItem.Builder().setMediaId(id(file)).setMediaMetadata(metadata.build());if(playable)result.setUri(file.uri).setMimeType(CastPlayback.mime(file));return result.build();
  }
  static LocalMedia file(MediaItem item){try{return item!=null&&item.mediaMetadata.extras!=null&&item.mediaMetadata.extras.containsKey("car_file")?LocalMedia.from(new JSONObject(item.mediaMetadata.extras.getString("car_file"))):null;}catch(Exception error){return null;}}

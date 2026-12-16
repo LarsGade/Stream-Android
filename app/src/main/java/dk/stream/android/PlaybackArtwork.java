@@ -19,6 +19,18 @@ public final class PlaybackArtwork {
  }
  public static String logoName(Context context,RadioStation station){return bundled(context,station.name)?station.name:station.displayName();}
  public static Object radioModel(Context context,RadioStation station){String asset=LocalChannelLogos.load(context).find(station.name);if(asset==null)asset=LocalChannelLogos.load(context).find(station.displayName());return asset!=null?asset:LogoRequests.model(station.logo,null);}
+ static byte[] audioPlaceholder(LocalMedia file){
+  return CarPageArtwork.png(MediaFallback.podcast(file)?AndroidAutoPages.PODCAST:AndroidAutoPages.MUSIC);
+ }
+ static byte[] audioBytes(Context context,LocalMedia file){
+  if(SaavnMusic.is(file.uri))return SaavnMusic.artwork(context,file);
+  String cover=ArchiveAudio.knownCover(file);
+  if(!cover.isEmpty()){
+   byte[] data=remote(context,cover);
+   if(data!=null)return data;
+  }
+  return LocalFileArtwork.bytes(context,file);
+ }
  static Object audioFileModel(LocalMedia file){
   if(file==null||file.folder||!file.audio())return null;
   if(SaavnMusic.is(file.uri))return SaavnMusic.cover(file.uri);

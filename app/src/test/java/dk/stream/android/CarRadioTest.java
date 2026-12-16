@@ -246,6 +246,18 @@ public class CarRadioTest {
    assertEquals("DR P1",await(browser.getChildren(CarRadioCatalog.FAVORITES,0,20,null)).value.get(0).mediaMetadata.title);
   } finally {if(browser!=null) browser.release();controller.destroy();}
  }
+ @Test public void phoneAndCarPublishNewArtworkWhenSwitchingFromPodcastToMusic(){
+  var song=new LocalMedia("content://test/song-without-cover","Song.mp3","audio/mpeg",false);
+  var episode=new LocalMedia("content://test/episode-without-cover","Episode.mp3","audio/mpeg",false).asPodcast();
+  byte[] phoneSong=LocalAudioService.item(song).mediaMetadata.artworkData;
+  byte[] phoneEpisode=LocalAudioService.item(episode).mediaMetadata.artworkData;
+  assertNotNull(phoneSong);
+  assertNotNull(phoneEpisode);
+  assertFalse(Arrays.equals(phoneSong,phoneEpisode));
+  assertArrayEquals(phoneSong,CarAudioCatalog.item(context,song,true).mediaMetadata.artworkData);
+  assertArrayEquals(phoneEpisode,CarAudioCatalog.item(context,episode,true).mediaMetadata.artworkData);
+ }
+
  @Test public void carResumesPhoneSelectionWithItsOriginalQueue()throws Exception{
   LocalMedia first=new LocalMedia("content://test/first","First.mp3","audio/mpeg",false).asPodcast();
   LocalMedia selected=new LocalMedia("content://test/selected","Selected.mp3","audio/mpeg",false).asPodcast();
