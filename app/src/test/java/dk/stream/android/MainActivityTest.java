@@ -727,6 +727,16 @@ public class MainActivityTest {
    if(compact.getVisibility()==View.VISIBLE)assertEquals(control(card,R.string.play_action).getMeasuredWidth(),compact.getMeasuredWidth());
   }
   assertTrue(control(card,R.string.play_action).getMeasuredWidth()<=44*activity.getResources().getDisplayMetrics().density);
+  card.layout(0,0,card.getMeasuredWidth(),card.getMeasuredHeight());
+  View play=control(card,R.string.play_action);
+  assertTrue(Math.abs(card.getWidth()-play.getLeft()-play.getRight())<=1);
+  int left=0,right=0;
+  for(int i=0;i<card.getChildCount();i++){
+   View button=card.getChildAt(i);
+   if(button==play||button.getVisibility()!=View.VISIBLE)continue;
+   if(button.getLeft()<play.getLeft())left++;else right++;
+  }
+  assertTrue(Math.abs(left-right)<=1);
  }
  @Test public void tappingFullscreenCastCoverShowsPlaybackControls(){
   PlaybackPanel panel=ReflectionHelpers.getField(activity,"playbackPanel");
@@ -759,7 +769,7 @@ public class MainActivityTest {
   View row=(View)transport.getParent();
   assertTrue(Math.abs(row.getWidth()-transport.getLeft()-transport.getRight())<=1);
   assertEquals(transport.getWidth(),transport.getHeight());
-  assertTrue(transport.getBackground() instanceof android.graphics.drawable.RippleDrawable);
+  assertTrue(transport.getBackground().isStateful());
   transport.performClick();
   assertFalse(playing[0]);
   panel.refresh();

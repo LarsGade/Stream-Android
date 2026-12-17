@@ -162,12 +162,8 @@ public final class PlaybackPanel extends FrameLayout {
  }
  @Override protected void onMeasure(int widthSpec,int heightSpec) {
   if(!fullscreenMode && MeasureSpec.getMode(heightSpec)!=MeasureSpec.EXACTLY) heightSpec=MeasureSpec.makeMeasureSpec(dp(210),MeasureSpec.EXACTLY);
-  int visibleCount=0;
-  for(int index=0;index<buttons.getChildCount();index++){
-   if(buttons.getChildAt(index).getVisibility()!=GONE)visibleCount++;
-  }
   int available=Math.max(0,MeasureSpec.getSize(widthSpec)-controls.getPaddingLeft()-controls.getPaddingRight());
-  int slotWidth=Math.min(dp(fullscreenMode?66:56),available/Math.max(1,visibleCount));
+  int slotWidth=balancedSlots(buttons,play,available,dp(fullscreenMode?66:56));
   for(int index=0;index<buttons.getChildCount();index++){
    View button=buttons.getChildAt(index);
    LinearLayout.LayoutParams position=(LinearLayout.LayoutParams)button.getLayoutParams();
@@ -180,6 +176,46 @@ public final class PlaybackPanel extends FrameLayout {
    position.rightMargin=extra-position.leftMargin;
   }
   super.onMeasure(widthSpec,heightSpec);
+ }
+ private java.util.List<ImageButton> videoButtons(){
+  return java.util.List.of(mute,backup,record,rewind,play,forward,fullscreen,audioMode,settings);
+ }
+ private static void distributeButtons(LinearLayout row,java.util.List<ImageButton> order,ImageButton primary){
+  var before=new java.util.ArrayList<ImageButton>();
+  var after=new java.util.ArrayList<ImageButton>();
+  var hidden=new java.util.ArrayList<ImageButton>();
+  var side=before;
+  for(ImageButton child:order){
+   if(child==primary)side=after;
+   else if(child.getVisibility()==GONE)hidden.add(child);
+   else side.add(child);
+  }
+  while(before.size()>after.size()+1)after.add(before.remove(0));
+  while(after.size()>before.size()+1)before.add(0,after.remove(after.size()-1));
+  before.add(primary);
+  before.addAll(after);
+  before.addAll(hidden);
+  for(int index=0;index<before.size();index++){
+   if(row.getChildAt(index)==before.get(index))continue;
+   for(ImageButton child:before)row.bringChildToFront(child);
+   break;
+  }
+ }
+ private static int balancedSlots(LinearLayout row,View primary,int available,int maxWidth){
+  int before=0,after=0;
+  boolean passedPrimary=false;
+  for(int index=0;index<row.getChildCount();index++){
+   View child=row.getChildAt(index);
+   if(child==primary)passedPrimary=true;
+   else if(child.getVisibility()!=GONE){
+    if(passedPrimary)after++;
+    else before++;
+   }
+  }
+  int side=Math.max(before,after);
+  int slot=Math.min(maxWidth,available/(side*2+1));
+  row.setPaddingRelative((side-before)*slot,0,(side-after)*slot,0);
+  return slot;
  }
  private int dp(int value) {return Math.round(value*getResources().getDisplayMetrics().density);}
  private ImageButton button(LinearLayout row,int icon,int label,Runnable click) {
@@ -332,6 +368,7 @@ public final class PlaybackPanel extends FrameLayout {
   refreshRecording();
   boolean isLive=liveChannel();
   refreshSeekButtons(isLive);
+  distributeButtons(buttons,videoButtons(),play);
   boolean enabled=!isLive&&seekable();
   progress.setVisibility(isLive?GONE:VISIBLE);
   if(isLive){time.setText("");return;}
@@ -382,6 +419,7 @@ public final class PlaybackPanel extends FrameLayout {
   settings.setEnabled(playbackPlayer()!=null||remote!=null&&remote.getMediaInfo()!=null);
   refreshRecording();
   refreshSeekButtons(liveChannel());
+  distributeButtons(buttons,videoButtons(),play);
  }
  private void refreshSeekButtons(boolean live){
   boolean seek=!live&&seekable();
@@ -393,12 +431,13 @@ public final class PlaybackPanel extends FrameLayout {
  }
 
  final class CardControls extends LinearLayout {
-  private final android.graphics.drawable.Drawable[] originals=new android.graphics.drawable.Drawable[buttons.getChildCount()];
+  private final java.util.List<ImageButton> sources=videoButtons();
+  private final java.util.List<ImageButton> copies=new java.util.ArrayList<>();
+  private final android.graphics.drawable.Drawable[] originals=new android.graphics.drawable.Drawable[sources.size()];
   CardControls(Context context,Runnable openFullscreen,Runnable togglePlayback){
    super(context);
    setGravity(Gravity.CENTER);
-   for(int index=0;index<buttons.getChildCount();index++){
-    ImageButton source=(ImageButton)buttons.getChildAt(index);
+   for(ImageButton source:sources){
     ImageButton copy=new ImageButton(context);
     copy.setScaleType(ImageView.ScaleType.FIT_CENTER);
     copy.setBackground(source==play?context.getDrawable(R.drawable.widget_queue_play_background):null);
@@ -409,14 +448,15 @@ public final class PlaybackPanel extends FrameLayout {
      else if(source==play)togglePlayback.run();
      else source.performClick();
     });
+    copies.add(copy);
     addView(copy,new LinearLayout.LayoutParams(0,dp(44)));
    }
   }
   void sync(boolean live){
    refreshButtons();
    for(int index=0;index<getChildCount();index++){
-    ImageButton source=(ImageButton)buttons.getChildAt(index);
-    ImageButton copy=(ImageButton)getChildAt(index);
+    ImageButton source=sources.get(index);
+    ImageButton copy=copies.get(index);
     var drawable=source.getDrawable();
     if(source==rewind||source==forward){
      if(originals[index]!=drawable){
@@ -437,14 +477,13 @@ public final class PlaybackPanel extends FrameLayout {
     copy.setAlpha(source.getAlpha());
     copy.setContentDescription(source.getContentDescription());
    }
+   distributeButtons(this,copies,copies.get(sources.indexOf(play)));
   }
   @Override protected void onMeasure(int widthSpec,int heightSpec){
-   int visible=0;
-   for(int i=0;i<getChildCount();i++)if(getChildAt(i).getVisibility()!=GONE)visible++;
-   int slot=Math.min(dp(52),MeasureSpec.getSize(widthSpec)/Math.max(1,visible));
+   int slot=balancedSlots(this,copies.get(sources.indexOf(play)),MeasureSpec.getSize(widthSpec),dp(52));
    for(int i=0;i<getChildCount();i++){
     View child=getChildAt(i);
-    View source=buttons.getChildAt(i);
+    View source=sources.get(copies.indexOf(child));
     int size=Math.min(slot,dp(44));
     float padding=source==play?0.25f:source==rewind||source==forward?0.13f:0.20f;
     int pad=Math.round(size*padding);
