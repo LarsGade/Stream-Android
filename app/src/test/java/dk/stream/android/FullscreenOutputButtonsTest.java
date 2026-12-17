@@ -13,6 +13,22 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=28)
 public class FullscreenOutputButtonsTest {
+ @Test public void castMediaCardAdvertisesOnlyUsableControls(){
+  var context=RuntimeEnvironment.getApplication();
+  var live=CastMediaNotice.playbackState(context,true,false,false,false,false,0);
+  assertEquals(android.media.session.PlaybackState.ACTION_PLAY|android.media.session.PlaybackState.ACTION_PAUSE
+   |android.media.session.PlaybackState.ACTION_PLAY_PAUSE,live.getActions());
+  assertTrue(live.getCustomActions().isEmpty());
+
+  var episode=CastMediaNotice.playbackState(context,true,false,true,false,true,1200);
+  assertEquals(0,episode.getActions()&android.media.session.PlaybackState.ACTION_STOP);
+  assertEquals(0,episode.getActions()&android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS);
+  assertTrue((episode.getActions()&android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT)!=0);
+  assertTrue((episode.getActions()&android.media.session.PlaybackState.ACTION_SEEK_TO)!=0);
+  assertEquals(2,episode.getCustomActions().size());
+  assertTrue(PlaybackNotices.playerIntent(context).getBooleanExtra("openFullPlayer",false));
+ }
+
  @Test public void unavailableRoutesAreHidden(){
   var context=new android.view.ContextThemeWrapper(RuntimeEnvironment.getApplication(),R.style.AppTheme);
   BluetoothOutputButton bluetooth=new BluetoothOutputButton(context);

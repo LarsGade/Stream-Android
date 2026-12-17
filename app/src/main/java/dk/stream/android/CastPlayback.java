@@ -18,15 +18,22 @@ public final class CastPlayback {
  private static Runnable resumeAfterCast;private static boolean closingApp;
  private static CastContext cast;
  private static RemoteMediaClient watched;
- private static final RemoteMediaClient.Callback changes=new RemoteMediaClient.Callback(){@Override public void onStatusUpdated(){CastHistory.capture(true);appendFiles();rememberCastQueueItem();advanceCloudFile();if(application!=null&&artworkStation!=null)RadioWidgetProvider.refresh(application);}};
+ private static final RemoteMediaClient.Callback changes=new RemoteMediaClient.Callback(){
+  @Override public void onStatusUpdated(){
+   CastHistory.capture(true);appendFiles();rememberCastQueueItem();advanceCloudFile();
+   CastMediaNotice.update(application,watched);
+   if(application!=null&&artworkStation!=null)RadioWidgetProvider.refresh(application);
+  }
+  @Override public void onMetadataUpdated(){CastMediaNotice.update(application,watched);}
+ };
  private static final Map<String,String> localUrls=new HashMap<>();
  public static void init(Context context) {
   if(application!=null)return;application=context.getApplicationContext();
   try {cast=CastContext.getSharedInstance(application);cast.getSessionManager().addSessionManagerListener(new SessionManagerListener<CastSession>() {
-   public void onSessionStarted(CastSession session,String id){closingApp=false;resumeAfterCast=null;castCurrent();}
-   public void onSessionResumed(CastSession session,boolean suspended){closingApp=false;resumeAfterCast=null;}
-   public void onSessionEnded(CastSession session,int error){beginSelection();resetFileQueue();localLoadPending=false;fileCovers.clear();Runnable resume=closingApp||error!=0?null:resumeAfterCast;resumeAfterCast=null;castQueue=null;castChannel=null;castChannelUrl=null;localUrls.clear();artworkStation=null;artworkFile=null;artworkData=null;application.stopService(new Intent(application,LocalCastService.class));RadioWidgetProvider.refresh(application);if(resume!=null)resume.run();}
-   public void onSessionStarting(CastSession session){}public void onSessionStartFailed(CastSession session,int error){}public void onSessionEnding(CastSession session){if(!closingApp&&resumeAfterCast==null)resumeAfterCast=phonePlayback(application,session.getRemoteMediaClient());}public void onSessionResuming(CastSession session,String id){}public void onSessionResumeFailed(CastSession session,int error){}public void onSessionSuspended(CastSession session,int reason){}
+   public void onSessionStarted(CastSession session,String id){closingApp=false;resumeAfterCast=null;CastMediaNotice.update(application,remote(application));castCurrent();}
+   public void onSessionResumed(CastSession session,boolean suspended){closingApp=false;resumeAfterCast=null;CastMediaNotice.update(application,remote(application));}
+   public void onSessionEnded(CastSession session,int error){CastMediaNotice.clear(application);beginSelection();resetFileQueue();localLoadPending=false;fileCovers.clear();Runnable resume=closingApp||error!=0?null:resumeAfterCast;resumeAfterCast=null;castQueue=null;castChannel=null;castChannelUrl=null;localUrls.clear();artworkStation=null;artworkFile=null;artworkData=null;application.stopService(new Intent(application,LocalCastService.class));RadioWidgetProvider.refresh(application);if(resume!=null)resume.run();}
+   public void onSessionStarting(CastSession session){}public void onSessionStartFailed(CastSession session,int error){}public void onSessionEnding(CastSession session){if(!closingApp&&resumeAfterCast==null)resumeAfterCast=phonePlayback(application,session.getRemoteMediaClient());}public void onSessionResuming(CastSession session,String id){}public void onSessionResumeFailed(CastSession session,int error){}public void onSessionSuspended(CastSession session,int reason){CastMediaNotice.clear(application);}
   },CastSession.class);}catch(RuntimeException unavailable){cast=null;}
  }
  public static CastSession session(Context context){init(context);CastSession session=cast==null?null:cast.getSessionManager().getCurrentCastSession();return session!=null&&session.isConnected()?session:null;}
@@ -169,7 +176,7 @@ public final class CastPlayback {
   return null;
  }
  public static void closeWithApp(Context context){beginSelection();resetFileQueue();localLoadPending=false;fileCovers.clear();closingApp=true;resumeAfterCast=null;CastHistory.stop();if(cast!=null)cast.getSessionManager().endCurrentSession(true);artworkStation=null;artworkFile=null;artworkData=null;localUrls.clear();context.stopService(new Intent(context,LocalCastService.class));}
- public static void stop(Context context){beginSelection();resetFileQueue();localLoadPending=false;fileCovers.clear();resumeAfterCast=null;castQueue=null;castChannel=null;CastHistory.beforeLoad();artworkStation=null;artworkFile=null;artworkData=null;RemoteMediaClient remote=remote(context);if(remote!=null)remote.stop();context.stopService(new Intent(context,LocalCastService.class));localUrls.clear();}
+ public static void stop(Context context){CastMediaNotice.clear(context);beginSelection();resetFileQueue();localLoadPending=false;fileCovers.clear();resumeAfterCast=null;castQueue=null;castChannel=null;CastHistory.beforeLoad();artworkStation=null;artworkFile=null;artworkData=null;RemoteMediaClient remote=remote(context);if(remote!=null)remote.stop();context.stopService(new Intent(context,LocalCastService.class));localUrls.clear();}
  public static boolean castCurrent(){if(ImageSession.viewing()){if(android.os.Build.VERSION.SDK_INT>=37&&application.checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")!=android.content.pm.PackageManager.PERMISSION_GRANTED)return false;playLocal(application,ImageSession.current(),ImageSession.entries(),0);return true;}LocalMedia file=LocalAudioService.current();if(file!=null){if(android.os.Build.VERSION.SDK_INT>=37&&application.checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")!=android.content.pm.PackageManager.PERMISSION_GRANTED)return false;playLocal(application,file,LocalAudioService.queue(),LocalAudioService.player().getCurrentPosition());return true;}LocalMedia radioFile=RadioPlaybackService.selectedFile();if(radioFile!=null){if(android.os.Build.VERSION.SDK_INT>=37&&application.checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")!=android.content.pm.PackageManager.PERMISSION_GRANTED)return false;List<LocalMedia> queue=new ArrayList<>();androidx.media3.common.Player audio=RadioPlaybackService.audioPlayer();if(audio!=null)for(int i=0;i<audio.getMediaItemCount();i++){LocalMedia item=CarAudioCatalog.file(audio.getMediaItemAt(i));if(item!=null)queue.add(item);}playLocal(application,radioFile,queue,audio==null?0:audio.getCurrentPosition());return true;}RadioStation station=RadioPlaybackService.selectedStation();if(station!=null){playRadio(application,station);return true;}return false;}
  static void toggleRadio(RemoteMediaClient remote,MediaInfo info){
   if(remote.isPlaying()||remote.isBuffering())remote.pause();
