@@ -25,12 +25,18 @@ public class LocalQueueTest {
   assertSame(next,queue.entries.get(queue.start+1));
  }
 
- @Test public void localCastRetainsReceiverQueue() {
-  LocalMedia first=file("first",false),next=file("next",false);
+ @Test public void localAudioCastRetainsReceiverQueue() {
+  LocalMedia first=file("first",true),next=file("next",true);
   LocalQueue queue=new LocalQueue(Arrays.asList(first,next),first);
   assertSame(queue,queue.forCastReceiver());
  }
 
+ @Test public void localVideoCastKeepsTheAppQueueAndPreparesOnlyTheSelectedFile(){
+  LocalMedia first=file("first",false),next=file("next",false);
+  LocalQueue full=new LocalQueue(List.of(first,next),first);
+  assertEquals(List.of(first,next),full.entries);
+  assertEquals(List.of(first),full.forCastReceiver().entries);
+ }
  @Test public void startsAtSelectedFileAndRetainsMixedListOrder() {
   LocalMedia a=file("first",true),b=file("second",false),c=file("third",true),folder=new LocalMedia("content://docs/tree","Folder","",true);
   LocalQueue queue=new LocalQueue(Arrays.asList(folder,a,b,c),b);

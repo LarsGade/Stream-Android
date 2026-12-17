@@ -49,6 +49,12 @@ public final class LocalCastService extends Service {
    }
   };
  }
+ private long documentSize(Uri uri){
+  try(Cursor cursor=getContentResolver().query(uri,new String[]{OpenableColumns.SIZE},null,null,null)){
+   if(cursor!=null&&cursor.moveToFirst()&&!cursor.isNull(0))return cursor.getLong(0);
+  }
+  return -1;
+ }
  @Override public IBinder onBind(Intent intent){return null;}
  @Override public int onStartCommand(Intent intent,int flags,int id){
   if(intent!=null&&"stop".equals(intent.getAction())){CastPlayback.stopCasting(this);stopSelf();return START_NOT_STICKY;}
@@ -96,12 +102,41 @@ public final class LocalCastService extends Service {
    List<String> urls=new ArrayList<>(),imageTypes=new ArrayList<>();for(LocalMedia file:queue.entries){if(generation!=request||!CastPlayback.selectionCurrent(selectedRequest)){next.close();return;}if(file.image()){
     com.bumptech.glide.request.FutureTarget<android.graphics.Bitmap> target=com.bumptech.glide.Glide.with(getApplicationContext()).asBitmap().load(Uri.parse(file.uri)).fitCenter().diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.NONE).skipMemoryCache(true).submit(1920,1080);
     try{android.graphics.Bitmap bitmap=target.get();boolean alpha=bitmap.hasAlpha();ByteArrayOutputStream bytes=new ByteArrayOutputStream();if(!bitmap.compress(alpha?android.graphics.Bitmap.CompressFormat.PNG:android.graphics.Bitmap.CompressFormat.JPEG,90,bytes))throw new IOException("Could not prepare image");byte[] data=bytes.toByteArray();String type=alpha?"image/png":"image/jpeg";urls.add(next.add(()->new ByteArrayInputStream(data),data.length,type));imageTypes.add(type);}finally{com.bumptech.glide.Glide.with(getApplicationContext()).clear(target);}continue;
-   }if(OnlinePodcast.episode(file.uri)){urls.add(OnlinePodcast.audioUrl(Uri.parse(file.uri)));continue;}if(SaavnMusic.is(file.uri)){urls.add(next.addDeferred(()->{SaavnSong song=SaavnMusic.resolve(this,SaavnMusic.id(file.uri),false);okhttp3.HttpUrl musicUrl=okhttp3.HttpUrl.get(song.stream);long musicSize=HttpMediaFile.size(SaavnApi.STREAM,musicUrl);return new LocalCastHttpServer.Media(offset->CastMusicStream.open(SaavnApi.STREAM,musicUrl,offset),musicSize,SaavnMusic.media(song).mime);}));continue;}if(PcloudDocument.is(file.uri)){urls.add(next.addDeferred(cloudFile(cloudAccount,cloud,file)));continue;}Uri uri=Uri.parse(file.uri);long size=-1;
-    try(Cursor cursor=getContentResolver().query(uri,new String[]{OpenableColumns.SIZE},null,null,null)){if(cursor!=null&&cursor.moveToFirst()&&!cursor.isNull(0))size=cursor.getLong(0);}
+   }if(OnlinePodcast.episode(file.uri)){urls.add(OnlinePodcast.audioUrl(Uri.parse(file.uri)));continue;}if(SaavnMusic.is(file.uri)){urls.add(next.addDeferred(()->{SaavnSong song=SaavnMusic.resolve(this,SaavnMusic.id(file.uri),false);okhttp3.HttpUrl musicUrl=okhttp3.HttpUrl.get(song.stream);long musicSize=HttpMediaFile.size(SaavnApi.STREAM,musicUrl);return new LocalCastHttpServer.Media(offset->CastMusicStream.open(SaavnApi.STREAM,musicUrl,offset),musicSize,SaavnMusic.media(song).mime);}));continue;}if(PcloudDocument.is(file.uri)){urls.add(next.addDeferred(cloudFile(cloudAccount,cloud,file)));continue;}Uri uri=Uri.parse(file.uri);long size=documentSize(uri);
     urls.add(next.add(()->{InputStream input=getContentResolver().openInputStream(uri);if(input==null)throw new FileNotFoundException();return input;},size,CastPlayback.mime(file)));
    }
+   LocalMedia selectedFile=queue.entries.get(queue.start);
+   long convertedDuration=0;
+   if(!selectedFile.audio()&&!selectedFile.image()){
+    try{
+     LocalCastHttpServer sourceServer=new LocalCastHttpServer(InetAddress.getByName("127.0.0.1"));
+     next.onClose(sourceServer);
+     String sourceUrl;
+     if(PcloudDocument.is(selectedFile.uri)){
+      sourceUrl=sourceServer.addDeferred(cloudFile(cloudAccount,cloud,selectedFile));
+     }else{
+      Uri uri=Uri.parse(selectedFile.uri);
+      sourceUrl=sourceServer.add(()->{
+       InputStream input=getContentResolver().openInputStream(uri);
+       if(input==null)throw new FileNotFoundException();
+       return input;
+      },documentSize(uri),CastPlayback.mime(selectedFile));
+     }
+     CastVideo conversion=new CastVideo(new File(getApplicationInfo().nativeLibraryDir),sourceUrl);
+     String compatible=conversion.publishIfNeeded(next,CastPlayback.mime(selectedFile));
+     if(compatible==null)sourceServer.close();
+     else{
+      urls.set(queue.start,compatible);
+      convertedDuration=conversion.duration();
+     }
+    }catch(IOException unavailable){
+     // Some providers do not expose enough metadata to probe. Keep the direct route available.
+     android.util.Log.w("StreamCast","Could not prepare Cast-compatible video");
+    }
+   }
+   long mediaDuration=convertedDuration;
    List<String> logos=new ArrayList<>();Map<String,String> namedLogos=new HashMap<>();for(int index=0;index<queue.entries.size();index++){if(generation!=request||!CastPlayback.selectionCurrent(selectedRequest))return;LocalMedia file=queue.entries.get(index);String asset=LocalFileArtwork.asset(file);String logo;if(asset!=null&&namedLogos.containsKey(asset))logo=namedLogos.get(asset);else{logo=CastFileArtwork.publish(next,CastFileArtwork.available(this,file));if(asset!=null)namedLogos.put(asset,logo);}if(logo==null&&SaavnMusic.is(file.uri)){SaavnSong song=SaavnMusic.peek(SaavnMusic.id(file.uri));if(song!=null){okhttp3.HttpUrl cover=okhttp3.HttpUrl.parse(song.image);if(cover!=null)logo=cover.toString();}}String podcastCover=ArchiveAudio.knownCover(file);logos.add(logo==null&&!podcastCover.isEmpty()?podcastCover:logo);}
-   new Handler(Looper.getMainLooper()).post(()->{com.google.android.gms.cast.framework.CastSession current=CastPlayback.session(this);if(generation!=request||!CastPlayback.selectionCurrent(selectedRequest))return;if(current!=null&&Objects.equals(sessionId,current.getSessionId())){LocalMedia currentFile=queue.entries.get(queue.start);if(currentFile.image()){servers.activate(next);CastPlayback.loadImage(this,currentFile,urls.get(queue.start),imageTypes.get(queue.start));}else CastPlayback.loadLocal(this,queue,urls,logos,position,autoplay,()->generation==request&&CastPlayback.selectionCurrent(selectedRequest)&&!coverWorker.isShutdown(),()->{servers.activate(next);coverWorker.execute(()->{for(int offset=0;offset<queue.entries.size();offset++){if(generation!=request||!CastPlayback.selectionCurrent(selectedRequest))return;int index=(queue.start+offset)%queue.entries.size();LocalMedia file=queue.entries.get(index);if(!file.audio()||logos.get(index)!=null)continue;byte[] data=CastFileArtwork.read(this,file,urls.get(index));if(generation!=request||!CastPlayback.selectionCurrent(selectedRequest))return;String logo=CastFileArtwork.publish(next,data);if(logo==null)continue;new Handler(Looper.getMainLooper()).post(()->{com.google.android.gms.cast.framework.CastSession active=CastPlayback.session(this);if(generation==request&&CastPlayback.selectionCurrent(selectedRequest)&&active!=null&&Objects.equals(sessionId,active.getSessionId())){CastPlayback.fileArtwork(file,data);CastPlayback.updateFileArtwork(this,urls.get(index),logo);}});}});});}else stopSelf();});
+   new Handler(Looper.getMainLooper()).post(()->{com.google.android.gms.cast.framework.CastSession current=CastPlayback.session(this);if(generation!=request||!CastPlayback.selectionCurrent(selectedRequest))return;if(current!=null&&Objects.equals(sessionId,current.getSessionId())){LocalMedia currentFile=queue.entries.get(queue.start);if(currentFile.image()){servers.activate(next);CastPlayback.loadImage(this,currentFile,urls.get(queue.start),imageTypes.get(queue.start));}else CastPlayback.loadLocal(this,queue,urls,logos,mediaDuration,position,autoplay,()->generation==request&&CastPlayback.selectionCurrent(selectedRequest)&&!coverWorker.isShutdown(),()->{servers.activate(next);coverWorker.execute(()->{for(int offset=0;offset<queue.entries.size();offset++){if(generation!=request||!CastPlayback.selectionCurrent(selectedRequest))return;int index=(queue.start+offset)%queue.entries.size();LocalMedia file=queue.entries.get(index);if(!file.audio()||logos.get(index)!=null)continue;byte[] data=CastFileArtwork.read(this,file,urls.get(index));if(generation!=request||!CastPlayback.selectionCurrent(selectedRequest))return;String logo=CastFileArtwork.publish(next,data);if(logo==null)continue;new Handler(Looper.getMainLooper()).post(()->{com.google.android.gms.cast.framework.CastSession active=CastPlayback.session(this);if(generation==request&&CastPlayback.selectionCurrent(selectedRequest)&&active!=null&&Objects.equals(sessionId,active.getSessionId())){CastPlayback.fileArtwork(file,data);CastPlayback.updateFileArtwork(this,urls.get(index),logo);}});}});});}else stopSelf();});
   }catch(Exception error){android.util.Log.e("StreamCast","Could not serve local queue",error);new Handler(Looper.getMainLooper()).post(()->{if(generation==request){CastPlayback.failed(this);stopSelf();}});}});
   return START_NOT_STICKY;
  }

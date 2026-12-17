@@ -89,6 +89,7 @@ public final class CastPlayback {
   RecentPlayback.rememberFileQueue(application,file,castQueue.entries);
  }
  private static String observedCloudFile="",finishedCloudFile="";
+ private static boolean singleFileCast;
  private static int finishedCloudSelection;
  private static long cloudVideoPosition;
  private static boolean cloudVideoRetried;
@@ -99,7 +100,7 @@ public final class CastPlayback {
   int index=fileIndex(watched);
   if(localLoadPending||index<0)return;
   LocalMedia file=castQueue.entries.get(index);
-  if(!PcloudDocument.is(file.uri)||file.image())return;
+  if(!singleFileCast||file.image())return;
   if(watched.isPlaying()){
    observedCloudFile=file.uri;
    if(!file.audio())cloudVideoPosition=watched.getApproximateStreamPosition();
@@ -214,7 +215,7 @@ public final class CastPlayback {
  static void playLocal(Context context,LocalMedia file,List<LocalMedia> entries,long position,boolean resumeParked){
   playLocal(context,file,entries,position,resumeParked,true);
  }
- private static void playLocal(Context context,LocalMedia file,List<LocalMedia> entries,long position,boolean resumeParked,boolean autoplay){if(!connected(context))return;if(PlaybackHistory.music(file))position=0;beginSelection();if(file.audio()){LastAudio.file(context,file);}else if(!file.image())ParkedPlayback.clear(context);LocalQueue selection=new LocalQueue(entries,file);observedCloudFile="";finishedCloudFile="";cloudVideoPosition=0;cloudVideoRetried=false;int jumpRequest=++fileJumpGeneration;if(autoplay&&!file.image()&&!PcloudDocument.is(file.uri)&&selection.matchesOrder(castQueue)&&jumpToFile(context,file,position,jumpRequest))return;resetFileQueue();localLoadPending=true;artworkStation=null;artworkFile=file.uri;androidx.media3.exoplayer.ExoPlayer player=LocalAudioService.player();LocalMedia current=LocalAudioService.current();artworkData=current!=null&&current.uri.equals(file.uri)&&player!=null?player.getMediaMetadata().artworkData:null;castQueue=selection;castChannel=null;LocalCastService.cast(context,castQueue.forCastReceiver(),position,autoplay);}
+ private static void playLocal(Context context,LocalMedia file,List<LocalMedia> entries,long position,boolean resumeParked,boolean autoplay){if(!connected(context))return;if(PlaybackHistory.music(file))position=0;beginSelection();if(file.audio()){LastAudio.file(context,file);}else if(!file.image())ParkedPlayback.clear(context);LocalQueue selection=new LocalQueue(entries,file);observedCloudFile="";finishedCloudFile="";cloudVideoPosition=0;cloudVideoRetried=false;int jumpRequest=++fileJumpGeneration;if(autoplay&&!file.image()&&!selection.usesSingleFileCast()&&selection.matchesOrder(castQueue)&&jumpToFile(context,file,position,jumpRequest))return;resetFileQueue();localLoadPending=true;artworkStation=null;artworkFile=file.uri;androidx.media3.exoplayer.ExoPlayer player=LocalAudioService.player();LocalMedia current=LocalAudioService.current();artworkData=current!=null&&current.uri.equals(file.uri)&&player!=null?player.getMediaMetadata().artworkData:null;castQueue=selection;singleFileCast=selection.usesSingleFileCast();castChannel=null;LocalCastService.cast(context,castQueue.forCastReceiver(),position,autoplay);}
  static void loadImage(Context context,LocalMedia file,String url,String mime){final int selectedRequest=selection();CastHistory.beforeLoad();RemoteMediaClient remote=remote(context);if(remote==null)return;localUrls.clear();localUrls.put(file.uri,url);MediaMetadata metadata=new MediaMetadata(MediaMetadata.MEDIA_TYPE_PHOTO);metadata.putString(MediaMetadata.KEY_TITLE,file.displayName());if(metadata.getMediaType()==MediaMetadata.MEDIA_TYPE_MUSIC_TRACK){metadata.putString(MediaMetadata.KEY_ARTIST,UiText.text(PlaybackText.SOURCE));metadata.putString(MediaMetadata.KEY_SUBTITLE,UiText.text(PlaybackText.SOURCE));metadata.putString(MediaMetadata.KEY_ALBUM_TITLE,PlaybackText.shortTitle(file.displayName()));metadata.putString(MediaMetadata.KEY_ALBUM_ARTIST,PlaybackText.shortTitle(file.displayName()));}metadata.addImage(new com.google.android.gms.common.images.WebImage(android.net.Uri.parse(url)));
   MediaInfo info=new MediaInfo.Builder(url).setContentType(mime).setStreamType(MediaInfo.STREAM_TYPE_NONE).setMetadata(metadata).build();remote.load(new MediaLoadRequestData.Builder().setMediaInfo(info).setAutoplay(true).build()).setResultCallback(result->{if(!selectionCurrent(selectedRequest))return;localLoadPending=false;if(!result.getStatus().isSuccess()){failed(context);releaseLocalServer(context);}});
  }
@@ -223,16 +224,19 @@ public final class CastPlayback {
  static void fileArtwork(LocalMedia file,byte[] data){if(data==null||data.length==0||data.length>2*1024*1024)return;fileCovers.put(file.uri,data);String current=null;if(watched!=null&&watched.getMediaInfo()!=null)for(Map.Entry<String,String> entry:localUrls.entrySet())if(Objects.equals(entry.getValue(),watched.getMediaInfo().getContentId())){current=entry.getKey();break;}Iterator<String> keys=fileCovers.keySet().iterator();while(fileCovers.size()>4&&keys.hasNext()){String key=keys.next();if(!Objects.equals(key,current))keys.remove();}}
  static byte[] cachedArtwork(LocalMedia file){return file.uri.equals(artworkFile)?artworkData:null;}
  interface LoadGuard {boolean current();}
- static void loadLocal(Context context,LocalQueue queue,List<String> urls,List<String> logos,long position,boolean autoplay,LoadGuard valid,Runnable loaded){CastHistory.beforeLoad();RemoteMediaClient remote=remote(context);if(remote==null)return;localUrls.clear();MediaQueueItem[] items=new MediaQueueItem[queue.entries.size()];
+ static void loadLocal(Context context,LocalQueue queue,List<String> urls,List<String> logos,long convertedDuration,long position,boolean autoplay,LoadGuard valid,Runnable loaded){CastHistory.beforeLoad();RemoteMediaClient remote=remote(context);if(remote==null)return;localUrls.clear();MediaQueueItem[] items=new MediaQueueItem[queue.entries.size()];
   for(int i=0;i<items.length;i++){LocalMedia file=queue.entries.get(i);localUrls.put(file.uri,urls.get(i));MediaMetadata metadata=new MediaMetadata(file.audio()?MediaMetadata.MEDIA_TYPE_MUSIC_TRACK:MediaMetadata.MEDIA_TYPE_MOVIE);metadata.putString(MediaMetadata.KEY_TITLE,file.displayName());if(metadata.getMediaType()==MediaMetadata.MEDIA_TYPE_MUSIC_TRACK){metadata.putString(MediaMetadata.KEY_ARTIST,UiText.text(PlaybackText.SOURCE));metadata.putString(MediaMetadata.KEY_SUBTITLE,UiText.text(PlaybackText.SOURCE));metadata.putString(MediaMetadata.KEY_ALBUM_TITLE,PlaybackText.shortTitle(file.displayName()));metadata.putString(MediaMetadata.KEY_ALBUM_ARTIST,PlaybackText.shortTitle(file.displayName()));}
    SaavnSong song=SaavnMusic.is(file.uri)?SaavnMusic.peek(SaavnMusic.id(file.uri)):null;
    if(song!=null){metadata=new MediaMetadata(MediaMetadata.MEDIA_TYPE_MUSIC_TRACK);metadata.putString(MediaMetadata.KEY_TITLE,song.title);if(!song.artist.isEmpty())metadata.putString(MediaMetadata.KEY_ARTIST,song.artist);if(!song.album.isEmpty())metadata.putString(MediaMetadata.KEY_ALBUM_TITLE,song.album);String subtitle=UiText.text(PlaybackText.SOURCE);if(!song.artist.isEmpty())subtitle+=" · "+song.artist;if(!song.album.isEmpty())subtitle+=" · "+song.album;metadata.putString(MediaMetadata.KEY_SUBTITLE,subtitle);}
    if(PlaybackHistory.music(file))metadata.putString("streamMusic","1");
    if(file.historyDisabled)metadata.putString("streamHistoryDisabled","1");
    if(logos.get(i)!=null)metadata.addImage(new com.google.android.gms.common.images.WebImage(android.net.Uri.parse(logos.get(i))));
-   MediaInfo.Builder media=new MediaInfo.Builder(urls.get(i)).setContentType(mime(file)).setStreamType(MediaInfo.STREAM_TYPE_BUFFERED).setMetadata(metadata);if(song!=null&&song.duration>0)media.setStreamDuration(song.duration*1000);MediaInfo info=media.build();items[i]=new MediaQueueItem.Builder(info).setAutoplay(autoplay||i!=queue.start).build();}
+   boolean converted=i==queue.start&&convertedDuration>0;
+   MediaInfo.Builder media=new MediaInfo.Builder(urls.get(i)).setContentType(converted?"application/x-mpegURL":mime(file)).setStreamType(MediaInfo.STREAM_TYPE_BUFFERED).setMetadata(metadata);
+   if(converted)media.setHlsSegmentFormat(HlsSegmentFormat.TS).setHlsVideoSegmentFormat(HlsVideoSegmentFormat.MPEG2_TS).setStreamDuration(convertedDuration);
+   if(song!=null&&song.duration>0)media.setStreamDuration(song.duration*1000);MediaInfo info=media.build();items[i]=new MediaQueueItem.Builder(info).setAutoplay(autoplay||i!=queue.start).build();}
   com.google.android.gms.common.api.PendingResult<RemoteMediaClient.MediaChannelResult> load;
-  if(queue.selectedFromCloud()){
+  if(singleFileCast){
    MediaLoadRequestData request=new MediaLoadRequestData.Builder()
     .setMediaInfo(items[queue.start].getMedia()).setCurrentTime(position).setAutoplay(autoplay).build();
    load=remote.load(request);

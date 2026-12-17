@@ -28,8 +28,12 @@ public final class LocalQueue {
   return PcloudDocument.is(entries.get(start).uri);
  }
 
+ boolean usesSingleFileCast(){
+  return selectedFromCloud()||entries.stream().anyMatch(file->!file.audio()&&!file.image()||PcloudDocument.is(file.uri));
+ }
+
  LocalQueue forCastReceiver() {
   LocalMedia selected=entries.get(start);
-  return selectedFromCloud()?new LocalQueue(Collections.singletonList(selected),selected):this;
+  return usesSingleFileCast()?new LocalQueue(Collections.singletonList(selected),selected):this;
  }
 }

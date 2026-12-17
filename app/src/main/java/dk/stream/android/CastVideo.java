@@ -22,17 +22,46 @@ final class CastVideo implements AutoCloseable {
   this.source=source;
  }
 
- String publish(LocalCastHttpServer server)throws IOException{
-  server.onClose(this);
-  byte[] probe=run("ffprobe",65536,"-v","error","-protocol_whitelist",protocols(),"-rw_timeout","8000000","-select_streams","V:0",
-   "-show_entries","stream=codec_type:format=duration","-of","default=noprint_wrappers=1",source);
-  String info=new String(probe,StandardCharsets.UTF_8);
+ private String probe()throws IOException{
+  byte[] result=run("ffprobe",65536,"-v","error","-protocol_whitelist",protocols(),"-rw_timeout","8000000","-select_streams","V:0",
+   "-show_entries","stream=codec_type,codec_name,pix_fmt,level,width,height:format=duration",
+   "-of","default=noprint_wrappers=1",source);
+  String info=new String(result,StandardCharsets.UTF_8);
   if(!info.contains("codec_type=video"))throw new IOException("No video track");
+  return info;
+ }
+
+ static boolean directVideo(String mime,String probe){
+  if(!"video/mp4".equals(mime))return false;
+  Map<String,String> values=new HashMap<>();
+  for(String line:probe.split("\\R")){
+   int separator=line.indexOf('=');
+   if(separator>0)values.put(line.substring(0,separator),line.substring(separator+1));
+  }
+  try{
+   int width=Integer.parseInt(values.getOrDefault("width","0"));
+   int height=Integer.parseInt(values.getOrDefault("height","0"));
+   int level=Integer.parseInt(values.getOrDefault("level","0"));
+   return "h264".equals(values.get("codec_name"))&&"yuv420p".equals(values.get("pix_fmt"))
+    &&width>0&&height>0&&Math.max(width,height)<=1920&&Math.min(width,height)<=1080
+    &&level>0&&level<=42;
+  }catch(NumberFormatException malformed){return false;}
+ }
+
+ String publishIfNeeded(LocalCastHttpServer server,String mime)throws IOException{
+  String info=probe();
+  return directVideo(mime,info)?null:publish(server,info);
+ }
+
+ String publish(LocalCastHttpServer server)throws IOException{return publish(server,probe());}
+
+ private String publish(LocalCastHttpServer server,String info)throws IOException{
   for(String line:info.split("\\R"))if(line.startsWith("duration=")){
    try{durationMillis=Math.round(Double.parseDouble(line.substring(9))*1000);}
    catch(NumberFormatException invalid){throw new IOException("Unknown video duration",invalid);}
   }
   if(durationMillis<=0||durationMillis>MAX_SEGMENTS*SEGMENT_MILLIS)throw new IOException("Unknown video duration");
+  server.onClose(this);
   String group=UUID.randomUUID().toString();
   StringBuilder playlist=new StringBuilder("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-TARGETDURATION:")
    .append((SEGMENT_MILLIS+999)/1000).append("\n#EXT-X-MEDIA-SEQUENCE:0\n");
@@ -61,7 +90,7 @@ final class CastVideo implements AutoCloseable {
   result=run("ffmpeg",8*1024*1024,"-v","error","-nostdin","-protocol_whitelist",protocols(),"-rw_timeout","8000000",
    "-ss",seconds(start),"-threads","2","-i",source,"-t",seconds(length),"-map","0:V:0","-map","0:a:0?",
    "-vf","scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,format=yuv420p",
-   "-c:v","libopenh264","-profile:v","constrained_baseline","-b:v","2500k","-threads","2","-c:a","aac","-ac","2",
+   "-fpsmax","30","-c:v","libopenh264","-profile:v","constrained_baseline","-b:v","2500k","-threads","2","-c:a","aac","-ac","2",
    "-ar","48000","-b:a","128k","-bsf:a","noise=drop=lt(pts\\,0)","-output_ts_offset",seconds(start),
    "-mpegts_flags","+initial_discontinuity","-f","mpegts","pipe:1");
   if(result.length==0)throw new IOException("Empty video segment");

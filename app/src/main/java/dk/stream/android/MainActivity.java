@@ -1488,7 +1488,6 @@ public final class MainActivity extends AppCompatActivity {
  }
  private void playLocal(LocalMedia entry,long position,List<LocalMedia> queue,boolean resumeParked) {
   if(recordingBlocked())return;resetVideoAudioMode();videoContinuation=null;PlaybackKeyboard.hide(this);
-  boolean cloud=PcloudDocument.is(entry.uri);
   waitingCloudCastVideo=null;
   if(!resumeParked&&!continuingVideoQueue&&position<=0)position=PlaybackHistory.resume(this,entry);
   if(entry.image()){if(player!=null&&(LocalAudioService.current()==null||!LocalAudioService.current().audio()))player.pause();startActivity(ImageViewerActivity.intent(this,entry,queue));return;}
@@ -1497,16 +1496,14 @@ public final class MainActivity extends AppCompatActivity {
    RecentPlayback.rememberVideo(this,LocalMediaPage.streamingKind(destination),FavoriteLists.of(entry));
   }
   if(CastPlayback.connected(this)){if(android.os.Build.VERSION.SDK_INT>=37&&checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")!=android.content.pm.PackageManager.PERMISSION_GRANTED){pendingCastFile=entry;pendingCastResumeParked=resumeParked;pendingCastPosition=position;pendingCastQueue=new ArrayList<>(queue);requestPermissions(new String[]{"android.permission.ACCESS_LOCAL_NETWORK"},7300);return;}CastPlayback.playLocal(this,entry,queue,position,resumeParked);if(!entry.audio()){
-    if(cloud){
-     beginVideoPage();
-     waitingCloudCastVideo=entry;
-     waitingCloudCastSelection=CastPlayback.selection();
-     watchRemote();
-     syncCloudCastVideo();
-    }else showCastFile(entry);
+    if(!continuingVideoQueue)beginVideoPage();
+    waitingCloudCastVideo=entry;
+    waitingCloudCastSelection=CastPlayback.selection();
+    watchRemote();
+    syncCloudCastVideo();
    }else{
     closeVideoPage();
-    if(cloud)hideCloudCastVideo();
+    if(selected!=null&&selected.url.startsWith("content:"))hideCloudCastVideo();
    }
    return;}
   LocalMedia current=LocalAudioService.current();
@@ -1549,9 +1546,9 @@ public final class MainActivity extends AppCompatActivity {
    return;
   }
   FavoriteLists.Item cast=CastPlayback.downloadItem(this);
-  if(cast==null||cast.file==null||cast.file.image()||!PcloudDocument.is(cast.file.uri))return;
+  if(cast==null||cast.file==null||cast.file.image())return;
   if(cast.file.audio()){
-   if(selected!=null&&PcloudDocument.is(selected.url))hideCloudCastVideo();
+   if(selected!=null&&selected.url.startsWith("content:"))hideCloudCastVideo();
   }else if(selected==null||!cast.file.uri.equals(selected.url)){
    showCastFile(cast.file,selected!=null&&!videoMinimized&&onVideoPage());
   }
