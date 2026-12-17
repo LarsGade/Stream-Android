@@ -80,6 +80,7 @@ public final class RadioPlaybackService extends MediaLibraryService {
  private RadioStation current;
  private String error="";
  private boolean behindLive;
+ private ExoPlayer temporarilyInterruptedRadio;
  private final RadioRecoveryState recovery=new RadioRecoveryState();
  private final android.os.Handler recoveryHandler=new android.os.Handler(android.os.Looper.getMainLooper());
  private final Runnable recoveryTick=new Runnable(){public void run(){if(active!=RadioPlaybackService.this||player==null)return;if(current!=null&&LocalAudioService.current()==null&&!CastPlayback.hasMedia(RadioPlaybackService.this)&&recovery.retry(android.os.SystemClock.elapsedRealtime(),player.getCurrentPosition(),player.getPlaybackSuppressionReason()!=Player.PLAYBACK_SUPPRESSION_REASON_NONE)){try{restartPlayer(null,true);}catch(RuntimeException failed){handleRadioFailure();}}publishProgramme();recoveryHandler.postDelayed(this,2000);}};
@@ -126,7 +127,10 @@ public final class RadioPlaybackService extends MediaLibraryService {
   sessionPlayer=new RadioSessionPlayer(player,this::foreground,()->!ExternalOutputState.pending()&&(CarAudioCatalog.file(player.getCurrentMediaItem())!=null||CarTvCatalog.item(player.getCurrentMediaItem())||!BluetoothPlayback.resumeOther(player)),this::resumeRadio,direction->onStartCommand(internalIntent(this,direction<0?PREVIOUS:NEXT),0,0));player.addListener(radioEvents);
  }
  private void resumeAfterBluetooth(){
-  if(CarAudioCatalog.file(player.getCurrentMediaItem())==null&&!CarTvCatalog.item(player.getCurrentMediaItem()))recovery.request(android.os.SystemClock.elapsedRealtime());
+  if(current!=null&&player.getCurrentMediaItem()!=null){
+   resumeRadio();
+   return;
+  }
   foreground();
   player.play();
  }
@@ -134,6 +138,7 @@ public final class RadioPlaybackService extends MediaLibraryService {
   if(CarTvCatalog.item(player.getCurrentMediaItem())){restartPlayer(null,true);return;}
   if(CarAudioCatalog.file(player.getCurrentMediaItem())!=null){foreground();if(player.getPlaybackState()==Player.STATE_ENDED)player.seekTo(0);if(player.getPlaybackState()==Player.STATE_IDLE)player.prepare();player.play();return;}recovery.request(android.os.SystemClock.elapsedRealtime());restartPlayer(null,true);}
  private void restartPlayer(MediaItem replacement,boolean live){
+  temporarilyInterruptedRadio=null;
   MediaItem item=replacement!=null?replacement:player.getCurrentMediaItem();if(item==null)return;programmeMediaId=null;programmeTitle="";long position=!live&&replacement==null&&player.isCurrentMediaItemSeekable()?player.getCurrentPosition():C.TIME_UNSET;boolean wasBehind=behindLive;
   ExoPlayer previous=player;
   int index=previous.getCurrentMediaItemIndex();
@@ -170,7 +175,26 @@ public final class RadioPlaybackService extends MediaLibraryService {
   }
  }
  private final Player.Listener radioEvents=new Player.Listener() {
-   @Override public void onPlayWhenReadyChanged(boolean ready,int reason) {if(!ready&&(reason==Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST||reason==Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS||reason==Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY||reason==Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE)) recovery.pause();if(ready) error="";else if(current!=null && player.getPlaybackState()!=Player.STATE_IDLE) behindLive=true;if(!ready)refreshPausedNotification();}
+   @Override public void onPlaybackSuppressionReasonChanged(int reason){
+    if(reason==Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS){
+     if(current!=null&&player.getPlayWhenReady()&&player.getPlaybackState()==Player.STATE_READY){
+      temporarilyInterruptedRadio=player;
+      behindLive=true;
+     }
+     return;
+    }
+    if(reason!=Player.PLAYBACK_SUPPRESSION_REASON_NONE||temporarilyInterruptedRadio!=player)return;
+    ExoPlayer interrupted=player;
+    MediaItem item=interrupted.getCurrentMediaItem();
+    recoveryHandler.post(()->{
+     if(active!=RadioPlaybackService.this||player!=interrupted||temporarilyInterruptedRadio!=interrupted
+       ||current==null||item==null||interrupted.getCurrentMediaItem()==null
+       ||!item.mediaId.equals(interrupted.getCurrentMediaItem().mediaId)||!interrupted.getPlayWhenReady()
+       ||interrupted.getPlaybackSuppressionReason()!=Player.PLAYBACK_SUPPRESSION_REASON_NONE)return;
+     resumeRadio();
+    });
+   }
+   @Override public void onPlayWhenReadyChanged(boolean ready,int reason) {if(!ready)temporarilyInterruptedRadio=null;if(!ready&&(reason==Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST||reason==Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS||reason==Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY||reason==Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE)) recovery.pause();if(ready) error="";else if(current!=null && player.getPlaybackState()!=Player.STATE_IDLE) behindLive=true;if(!ready)refreshPausedNotification();}
    @Override public void onPlaybackStateChanged(int state) {if(state==Player.STATE_IDLE) behindLive=false;if(state==Player.STATE_ENDED&&recovery.wanted())recovery.failure(android.os.SystemClock.elapsedRealtime());}
    @Override public void onMetadata(Metadata metadata) {
     MediaItem item=player.getCurrentMediaItem();
