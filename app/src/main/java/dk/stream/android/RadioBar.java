@@ -15,7 +15,7 @@ import android.widget.*;
 public final class RadioBar extends SwipePlaybackBar {
  private ParkedPlayback parked;
  private long progressPosition,progressDuration;private int dismissedSelection=-1;
- public interface VideoActions {default boolean audioOnly(){return false;}default void showVideo(){}default String programme(Playlist.Channel parkedChannel){return "";}default boolean openPlayingList(){return false;}default boolean stop(){return true;}default FavoriteLists.Item downloadItem(){return null;}default long position(){return 0;}default long duration(){return 0;}default Object artwork(){return null;}default Player player(){return null;}default boolean upperVideoVisible(){return false;}default RadioStation radioTarget(String id,int direction){return null;}String title();boolean playing();void toggle();void open();default void resumeParked(ParkedPlayback choice){}default boolean needsLive(){return false;}default void goLive(){}default boolean liveChannel(){return false;}default boolean liveNow(){return false;}}
+ public interface VideoActions {default PlaybackPanel panel(){return null;}default boolean audioOnly(){return false;}default void showVideo(){}default String programme(Playlist.Channel parkedChannel){return "";}default boolean openPlayingList(){return false;}default boolean stop(){return true;}default FavoriteLists.Item downloadItem(){return null;}default long position(){return 0;}default long duration(){return 0;}default Object artwork(){return null;}default Player player(){return null;}default boolean upperVideoVisible(){return false;}default RadioStation radioTarget(String id,int direction){return null;}String title();boolean playing();void toggle();void open();default void resumeParked(ParkedPlayback choice){}default boolean needsLive(){return false;}default void goLive(){}default boolean liveChannel(){return false;}default boolean liveNow(){return false;}}
  private final TextView name,programmeName;
  private final ImageView artwork;
  private final LinearLayout info;
@@ -28,6 +28,8 @@ public final class RadioBar extends SwipePlaybackBar {
  private final PlaybackCoverState coverState=new PlaybackCoverState();
  private final ImageButton toggle,previous,next,shuffle,repeat,rewind,forward,showVideo;
  private final SeekBar timeline;
+ private final LinearLayout audioControls;
+ private final PlaybackPanel.CardControls videoControls;
  private final LinearLayout times;
  private final TextView elapsed,total;
  private final AudioPrevious audioPrevious=new AudioPrevious();
@@ -150,6 +152,13 @@ public final class RadioBar extends SwipePlaybackBar {
   forward=button(controls,R.drawable.ic_transport_forward_10,getContext().getString(R.string.seek_forward_10),()->skip(1),false);
   next=button(controls,R.drawable.ic_transport_next,"Næste",()->move(1),false);
   repeat=button(controls,R.drawable.ic_transport_music_repeat,"Gentag",()->MusicTransport.toggleRepeat(localPlayer()),false);
+  audioControls=controls;
+  PlaybackPanel panel=video==null?null:video.panel();
+  videoControls=panel==null||fullPlayer?null:panel.new CardControls(context,this::open,this::transport);
+  if(videoControls!=null){
+   videoControls.setVisibility(GONE);
+   addView(videoControls,new LayoutParams(-1,-2));
+  }
   if(fullPlayer){
    setBackgroundColor(0xFF121212);
    setPadding(dp(20),dp(8),dp(20),dp(16));
@@ -295,7 +304,13 @@ public final class RadioBar extends SwipePlaybackBar {
   boolean music=SaavnMusic.is(mediaKey);
   boolean videoContent=!audioOnly&&fallback==R.drawable.ic_video;
   refreshTimeline();
-  refreshTransport(station,music,picture,videoContent,liveChannel);
+  boolean useVideoControls=videoControls!=null&&videoContent;
+  audioControls.setVisibility(useVideoControls?GONE:VISIBLE);
+  if(videoControls!=null){
+   videoControls.setVisibility(useVideoControls?VISIBLE:GONE);
+   if(useVideoControls)videoControls.sync(liveChannel);
+  }
+  if(!useVideoControls)refreshTransport(station,music,picture,videoContent,liveChannel);
  }
  private void setPreviewPlayer(Player player){
   if(previewPlayer==player)return;

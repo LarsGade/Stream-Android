@@ -273,6 +273,7 @@ public final class MainActivity extends AppCompatActivity {
   pageTitle=text("",20,Color.WHITE);pageTitle.setTypeface(null,android.graphics.Typeface.BOLD);pageTitle.setPadding(dp(4),dp(12),0,dp(8));root.addView(pageTitle);
   status=text("",13,Color.LTGRAY);status.setVisibility(View.GONE);status.setPadding(dp(4),0,0,dp(8));root.addView(status);
   playbackPanel=new PlaybackPanel(this,new PlaybackPanel.Actions() {
+   @Override public Player player(){return MainActivity.this.player;}
    @Override public void pickSubtitle(){pickSubtitleFile();}
    @Override public String programme(){return currentTvProgramme(null);}
    @Override public boolean audioModeAvailable(){return selected!=null&&player!=null&&connectedCast()==null&&!TvRecordingService.active();}
@@ -967,6 +968,7 @@ public final class MainActivity extends AppCompatActivity {
  RadioBar.VideoActions barVideoActions(Runnable openPlayer){return barVideoActions(openPlayer,false);}
  private RadioBar.VideoActions barVideoActions(Runnable openPlayer,boolean inline){
   return new RadioBar.VideoActions(){
+   @Override public PlaybackPanel panel(){return playbackPanel;}
    @Override public boolean audioOnly(){return videoAudioOnly&&selected!=null&&player!=null;}
    @Override public void showVideo(){
     boolean openFullscreen=fullscreenAudio!=null||!onVideoPage();

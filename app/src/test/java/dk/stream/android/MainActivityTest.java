@@ -699,6 +699,23 @@ public class MainActivityTest {
   auto.setChecked(false);mini.setChecked(false);assertFalse(storage.saved.autoPlayLast);assertFalse(storage.saved.miniPlayer);
   assertFalse(ReflectionHelpers.<Boolean>callInstanceMethod(activity,"enterMiniPlayer"));
  }
+ @Test public void videoCardUsesTheSameButtonsInSmallerSlots(){
+  PlaybackPanel panel=ReflectionHelpers.getField(activity,"playbackPanel");
+  panel.fullscreenLayout(true);
+  LinearLayout fullscreenButtons=ReflectionHelpers.getField(panel,"buttons");
+  var card=panel.new CardControls(activity,()->{},()->{});
+  card.sync(false);
+  card.measure(View.MeasureSpec.makeMeasureSpec(280,View.MeasureSpec.EXACTLY),
+   View.MeasureSpec.makeMeasureSpec(100,View.MeasureSpec.AT_MOST));
+  assertEquals(fullscreenButtons.getChildCount(),card.getChildCount());
+  for(int i=0;i<card.getChildCount();i++){
+   View original=fullscreenButtons.getChildAt(i),compact=card.getChildAt(i);
+   assertEquals(original.getContentDescription(),compact.getContentDescription());
+   assertEquals(original.getVisibility(),compact.getVisibility());
+   assertEquals(original.isEnabled(),compact.isEnabled());
+  }
+  assertTrue(control(card,R.string.play_action).getMeasuredWidth()<=44*activity.getResources().getDisplayMetrics().density);
+ }
  @Test public void tappingFullscreenCastCoverShowsPlaybackControls(){
   PlaybackPanel panel=ReflectionHelpers.getField(activity,"playbackPanel");
   panel.fullscreenLayout(true);

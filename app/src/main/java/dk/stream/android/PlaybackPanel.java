@@ -18,6 +18,7 @@ public final class PlaybackPanel extends FrameLayout {
  public interface Actions {
   default void pickSubtitle(){}
   default String programme(){return "";}
+  default Player player(){return null;}
   default boolean audioModeAvailable(){return false;}
   default void playAudioOnly(){}
   void togglePlayback();void toggleFullscreen();void volumeFailed();
@@ -190,8 +191,12 @@ public final class PlaybackPanel extends FrameLayout {
   if(event.getActionMasked()==MotionEvent.ACTION_UP || event.getActionMasked()==MotionEvent.ACTION_CANCEL) scheduleHide();return handled;
  }
  @Override protected void onDetachedFromWindow() {removeCallbacks(hideControls);removeCallbacks(progressTick);removeCallbacks(subtitleTick);removeCallbacks(castSubtitleUpdate);super.onDetachedFromWindow();}
+ private Player playbackPlayer(){
+  Player player=actions.player();
+  return player==null?video.getPlayer():player;
+ }
  private void showSettings(View anchor) {
-  Player player=video.getPlayer();boolean casting=actions.castSession()!=null;if(!casting&&player==null)return;
+  Player player=playbackPlayer();boolean casting=actions.castSession()!=null;if(!casting&&player==null)return;
   removeCallbacks(hideControls);
   PopupMenu menu=new StablePopupMenu(getContext(),anchor);
   menu.getMenu().add(0,2,0,R.string.subtitles);
@@ -273,16 +278,16 @@ public final class PlaybackPanel extends FrameLayout {
  private long duration() {
   CastSession session=actions.castSession();
   if(session!=null && session.getRemoteMediaClient()!=null) return session.getRemoteMediaClient().getStreamDuration();
-  Player player=video.getPlayer();return player==null?0:Math.max(0,player.getDuration());
+  Player player=playbackPlayer();return player==null?0:Math.max(0,player.getDuration());
  }
  private long position() {
   CastSession session=actions.castSession();if(session!=null && session.getRemoteMediaClient()!=null) return session.getRemoteMediaClient().getApproximateStreamPosition();
-  Player player=video.getPlayer();return player==null?0:Math.max(0,player.getCurrentPosition());
+  Player player=playbackPlayer();return player==null?0:Math.max(0,player.getCurrentPosition());
  }
  private boolean seekable() {
   CastSession session=actions.castSession();
   if(session!=null && session.getRemoteMediaClient()!=null) return !session.getRemoteMediaClient().isLiveStream() && duration()>0;
-  Player player=video.getPlayer();return player!=null && player.isCurrentMediaItemSeekable() && duration()>0;
+  Player player=playbackPlayer();return player!=null && player.isCurrentMediaItemSeekable() && duration()>0;
  }
  private void skip(int direction) {
   seekTo(AudioSeek.target(position(),duration(),direction));
@@ -290,7 +295,7 @@ public final class PlaybackPanel extends FrameLayout {
  private void seekTo(long value) {
   if(!seekable()) return;long target=Math.max(0,Math.min(duration(),value));CastSession session=actions.castSession();
   if(session!=null && session.getRemoteMediaClient()!=null) session.getRemoteMediaClient().seek(target);
-  else if(video.getPlayer()!=null) video.getPlayer().seekTo(target);
+  else {Player player=playbackPlayer();if(player!=null)player.seekTo(target);}
  }
  private String clock(long ms) {long seconds=Math.max(0,ms/1000);return String.format(java.util.Locale.ROOT,"%d:%02d",seconds/60,seconds%60);}
  public boolean liveChannel(){CastSession session=actions.castSession();if(session!=null&&session.getRemoteMediaClient()!=null)return session.getRemoteMediaClient().getMediaInfo()==null?actions.liveChannel():session.getRemoteMediaClient().isLiveStream();Player player=video.getPlayer();return actions.liveChannel()||player!=null&&player.isCurrentMediaItemLive();}
@@ -309,13 +314,8 @@ public final class PlaybackPanel extends FrameLayout {
  private void refreshProgress() {
   refreshRecording();
   boolean isLive=liveChannel();
+  refreshSeekButtons(isLive);
   boolean enabled=!isLive&&seekable();
-  rewind.setVisibility(isLive?GONE:VISIBLE);
-  forward.setVisibility(isLive?GONE:VISIBLE);
-  rewind.setEnabled(enabled);
-  forward.setEnabled(enabled);
-  rewind.setAlpha(enabled?1f:0.35f);
-  forward.setAlpha(enabled?1f:0.35f);
   progress.setVisibility(isLive?GONE:VISIBLE);
   if(isLive){time.setText("");return;}
   timeline.setEnabled(enabled);
@@ -347,15 +347,10 @@ public final class PlaybackPanel extends FrameLayout {
   com.bumptech.glide.Glide.with(getContext()).load(fullscreenCoverState.model())
    .fallback(fallback).placeholder(fallback).error(fallback).fitCenter().into(fullscreenCover);
  }
- public void refresh() {
-  String currentProgramme=actions.programme();
-  PlaybackBarTitle.update(programme,currentProgramme);
-  programme.setVisibility(currentProgramme.isEmpty()?GONE:VISIBLE);
-  updateCastingArtwork();
+ private void refreshButtons(){
   audioMode.setVisibility(actions.audioModeAvailable()?VISIBLE:GONE);
   backup.setVisibility(actions.backupAvailable()?VISIBLE:GONE);
   record.setVisibility(actions.recordingAvailable()?VISIBLE:GONE);record.setImageResource(actions.recording()?R.drawable.ic_record_stop:R.drawable.ic_record);record.setContentDescription(getContext().getString(actions.recording()?R.string.stop_recording:R.string.record_tv));
-  back.setVisibility(controlsVisible()&&fullscreenMode&&actions.fullscreen()&&!actions.pictureInPicture()?VISIBLE:GONE);
   boolean playing=actions.playing();
   play.setImageResource(playing?R.drawable.ic_primary_pause:R.drawable.ic_primary_play);
   play.setContentDescription(getContext().getString(playing?R.string.pause_action:R.string.play_action));
@@ -367,10 +362,88 @@ public final class PlaybackPanel extends FrameLayout {
    mute.setImageResource(level==0?R.drawable.ic_mute:R.drawable.ic_volume);mute.setContentDescription(getContext().getString(level==0?R.string.unmute_action:R.string.mute_action));
   } catch(IllegalStateException e) {actions.volumeFailed();}
   var remote=actions.castSession()==null?null:actions.castSession().getRemoteMediaClient();
+  settings.setEnabled(playbackPlayer()!=null||remote!=null&&remote.getMediaInfo()!=null);
+  refreshRecording();
+  refreshSeekButtons(liveChannel());
+ }
+ private void refreshSeekButtons(boolean live){
+  boolean seek=!live&&seekable();
+  for(ImageButton button:new ImageButton[]{rewind,forward}){
+   button.setVisibility(live?GONE:VISIBLE);
+   button.setEnabled(seek);
+   button.setAlpha(seek?1f:0.35f);
+  }
+ }
+
+ final class CardControls extends LinearLayout {
+  private final android.graphics.drawable.Drawable[] originals=new android.graphics.drawable.Drawable[buttons.getChildCount()];
+  CardControls(Context context,Runnable openFullscreen,Runnable togglePlayback){
+   super(context);
+   setGravity(Gravity.CENTER);
+   for(int index=0;index<buttons.getChildCount();index++){
+    ImageButton source=(ImageButton)buttons.getChildAt(index);
+    ImageButton copy=new ImageButton(context);
+    copy.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    copy.setBackground(source==play?context.getDrawable(R.drawable.widget_queue_play_background):null);
+    PlaybackPressFeedback.apply(copy);
+    copy.setOnClickListener(view->{
+     if(source==settings)showSettings(view);
+     else if(source==fullscreen)openFullscreen.run();
+     else if(source==play)togglePlayback.run();
+     else source.performClick();
+    });
+    addView(copy,new LinearLayout.LayoutParams(0,dp(44)));
+   }
+  }
+  void sync(boolean live){
+   refreshButtons();
+   for(int index=0;index<getChildCount();index++){
+    ImageButton source=(ImageButton)buttons.getChildAt(index);
+    ImageButton copy=(ImageButton)getChildAt(index);
+    var drawable=source.getDrawable();
+    if(originals[index]!=drawable){
+     originals[index]=drawable;
+     if(drawable==null)copy.setImageDrawable(null);
+     else if(drawable.getConstantState()!=null)
+      copy.setImageDrawable(drawable.getConstantState().newDrawable(getResources()).mutate());
+    }
+    copy.setImageTintMode(source.getImageTintMode());
+    copy.setImageTintList(source.getImageTintList());
+    copy.setVisibility(live&&(source==rewind||source==forward)?GONE:source.getVisibility());
+    copy.setEnabled(source.isEnabled());
+    copy.setAlpha(source.getAlpha());
+    copy.setContentDescription(source.getContentDescription());
+   }
+  }
+  @Override protected void onMeasure(int widthSpec,int heightSpec){
+   int visible=0;
+   for(int i=0;i<getChildCount();i++)if(getChildAt(i).getVisibility()!=GONE)visible++;
+   int slot=Math.min(dp(52),MeasureSpec.getSize(widthSpec)/Math.max(1,visible));
+   for(int i=0;i<getChildCount();i++){
+    View child=getChildAt(i);
+    boolean primary=buttons.getChildAt(i)==play;
+    int size=Math.min(slot,dp(primary?44:38));
+    int pad=Math.max(0,Math.round(size*(primary?0.25f:0.22f)));
+    child.setPadding(pad,pad,pad,pad);
+    LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)child.getLayoutParams();
+    lp.width=size;lp.height=size;
+    lp.leftMargin=(slot-size)/2;
+    lp.rightMargin=slot-size-lp.leftMargin;
+   }
+   super.onMeasure(widthSpec,heightSpec);
+  }
+ }
+ public void refresh() {
+  String currentProgramme=actions.programme();
+  PlaybackBarTitle.update(programme,currentProgramme);
+  programme.setVisibility(currentProgramme.isEmpty()?GONE:VISIBLE);
+  updateCastingArtwork();
+  back.setVisibility(controlsVisible()&&fullscreenMode&&actions.fullscreen()&&!actions.pictureInPicture()?VISIBLE:GONE);
+  refreshButtons();
+  var remote=actions.castSession()==null?null:actions.castSession().getRemoteMediaClient();
   if(remote==null)appliedCastUrl=null;
   else if(hasExternalSubtitle()&&remote.getMediaInfo()!=null&&!java.util.Objects.equals(appliedCastUrl,remote.getMediaInfo().getContentId()))
    updateCastSubtitle();
-  settings.setEnabled(video.getPlayer()!=null||remote!=null&&remote.getMediaInfo()!=null);
   outputs.setVisibility(actions.pictureInPicture()?GONE:VISIBLE);
   refreshExternalCues();refreshProgress();
  }
