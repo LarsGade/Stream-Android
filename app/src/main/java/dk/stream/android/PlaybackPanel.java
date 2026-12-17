@@ -84,13 +84,14 @@ public final class PlaybackPanel extends FrameLayout {
   fullscreenCast.setVisibility(GONE);
   fullscreenCover=new ImageView(context);
   fullscreenCover.setScaleType(ImageView.ScaleType.FIT_CENTER);
-  fullscreenCover.setOnClickListener(view->actions.openPlayingList());
+  fullscreenCover.setOnClickListener(view->toggleControls());
+  fullscreenCover.setOnLongClickListener(view->{actions.openPlayingList();return true;});
   fullscreenCast.addView(fullscreenCover,new LinearLayout.LayoutParams(-1,0,1));
   fullscreenCastingStatus=new CastingStatus(context);
   fullscreenCast.addView(fullscreenCastingStatus,new LinearLayout.LayoutParams(-1,-2));
   addView(fullscreenCast,new FrameLayout.LayoutParams(-1,-1));
-  fullscreenCast.setOnClickListener(view->{if(controlsVisible())hideControls();else showControls();});
-  video.setOnClickListener(view->{if(controlsVisible()) hideControls();else showControls();});
+  fullscreenCast.setOnClickListener(view->toggleControls());
+  video.setOnClickListener(view->toggleControls());
   video.setOnTouchListener((view,event)->{if(event.getActionMasked()==MotionEvent.ACTION_UP) view.performClick();return true;});
   controls=new LinearLayout(context);controls.setOrientation(LinearLayout.VERTICAL);controls.setBackgroundColor(0xDD101010);
   title=new TextView(context);title.setTextColor(Color.WHITE);title.setTextSize(13);title.setSingleLine();title.setOnLongClickListener(view->{FavoriteLists.Item item=actions.downloadItem();if(!MediaDownloads.eligible(item))return false;MediaDownloads.show(title,getContext(),item);return true;});title.setPadding(dp(12),dp(4),dp(12),0);controls.addView(title);
@@ -170,6 +171,10 @@ public final class PlaybackPanel extends FrameLayout {
  public void setTitle(CharSequence name) {if(!android.text.TextUtils.equals(title.getText(),name)){liveWasPaused=false;liveBaseline=androidx.media3.common.C.TIME_UNSET;}title.setText(name);}
  public androidx.mediarouter.app.MediaRouteButton castButton(){return castOutput;}
  public boolean controlsVisible() {return controls.getVisibility()==VISIBLE;}
+ private void toggleControls(){
+  if(controlsVisible())hideControls();
+  else showControls();
+ }
  public void showControls() {controls.setVisibility(VISIBLE);refresh();removeCallbacks(progressTick);post(progressTick);scheduleHide();}
  public void hideControls() {removeCallbacks(hideControls);removeCallbacks(progressTick);controls.setVisibility(GONE);back.setVisibility(GONE);video.hideController();}
  public void fullscreenLayout(boolean enabled) {

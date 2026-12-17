@@ -699,6 +699,17 @@ public class MainActivityTest {
   auto.setChecked(false);mini.setChecked(false);assertFalse(storage.saved.autoPlayLast);assertFalse(storage.saved.miniPlayer);
   assertFalse(ReflectionHelpers.<Boolean>callInstanceMethod(activity,"enterMiniPlayer"));
  }
+ @Test public void tappingFullscreenCastCoverShowsPlaybackControls(){
+  PlaybackPanel panel=ReflectionHelpers.getField(activity,"playbackPanel");
+  panel.fullscreenLayout(true);
+  View cover=ReflectionHelpers.getField(panel,"fullscreenCover");
+  View controls=ReflectionHelpers.getField(panel,"controls");
+  assertEquals(View.GONE,controls.getVisibility());
+  cover.performClick();
+  assertEquals(View.VISIBLE,controls.getVisibility());
+  cover.performClick();
+  assertEquals(View.GONE,controls.getVisibility());
+ }
  @Test public void videoPlayerShowsPlayAndPauseWithoutAStopButton() {
   boolean[] playing={true};
   PlaybackPanel panel=new PlaybackPanel(activity,new PlaybackPanel.Actions(){
