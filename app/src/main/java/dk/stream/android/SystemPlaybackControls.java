@@ -18,18 +18,18 @@ import java.util.List;
 @androidx.media3.common.util.UnstableApi
 final class SystemPlaybackControls {
  static final String BACK="stream.SEEK_BACK_10",FORWARD="stream.SEEK_FORWARD_10";
- private static final String PREVIOUS="stream.SYSTEM_PREVIOUS",NEXT="stream.SYSTEM_NEXT";
+ static final String PREVIOUS="stream.SYSTEM_PREVIOUS",NEXT="stream.SYSTEM_NEXT";
  static final String STOP="stream.STOP_PLAYBACK",LIVE="stream.GO_LIVE";
+ private static final String SHUFFLE="stream.SHUFFLE",REPEAT="stream.REPEAT";
+
+ private static final AudioPrevious previous=new AudioPrevious();
 
  private SystemPlaybackControls(){}
 
  static MediaSession.Callback callback(Runnable stop,Runnable live,java.util.function.BooleanSupplier showPrevious){
   return new MediaSession.Callback(){
    @Override public MediaSession.ConnectionResult onConnect(MediaSession session,MediaSession.ControllerInfo controller){
-    if(live==null)return connection(session,controller,sessionCommands(false),showPrevious.getAsBoolean());
-    return new MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-        .setAvailableSessionCommands(sessionCommands(true))
-        .setAvailablePlayerCommands(playerCommands(showPrevious.getAsBoolean())).build();
+    return connection(session,controller,sessionCommands(live!=null),showPrevious.getAsBoolean());
    }
    @Override public ListenableFuture<SessionResult> onCustomCommand(MediaSession session,MediaSession.ControllerInfo controller,SessionCommand command,Bundle extras){
     String action=command.customAction;
@@ -64,7 +64,7 @@ final class SystemPlaybackControls {
    result.setCustomLayout(buttons).setMediaButtonPreferences(buttons);
    custom=systemCommands(custom);
    return result.setAvailableSessionCommands(custom)
-       .setAvailablePlayerCommands(systemPlayerCommands(showPrevious,!layout.isEmpty())).build();
+       .setAvailablePlayerCommands(systemPlayerCommands(session.getPlayer(),showPrevious,!layout.isEmpty())).build();
   }
   return result.setAvailableSessionCommands(custom).setAvailablePlayerCommands(playerCommands(showPrevious)).build();
  }
@@ -80,22 +80,29 @@ final class SystemPlaybackControls {
  }
 
  private static SessionCommands systemCommands(SessionCommands commands){
-  return commands.buildUpon().add(command(PREVIOUS)).add(command(NEXT)).build();
+  return commands.buildUpon().add(command(PREVIOUS)).add(command(NEXT)).add(command(SHUFFLE)).add(command(REPEAT)).build();
  }
 
- private static Player.Commands systemPlayerCommands(boolean showPrevious,boolean showSeek){
-  Player.Commands commands=playerCommands(showPrevious);
-  if(!showSeek)return commands;
-  // Android fills the slots beside play/pause with custom actions when native track skips are absent.
-  return commands.buildUpon().removeAll(Player.COMMAND_SEEK_TO_PREVIOUS,Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
-      Player.COMMAND_SEEK_TO_NEXT,Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM).build();
+ private static Player.Commands systemPlayerCommands(Player player,boolean showPrevious,boolean customTransport){
+  Player.Commands.Builder commands=playerCommands(showPrevious).buildUpon();
+  if(customTransport||!showPrevious||!canMove(player,-1))
+   commands.removeAll(Player.COMMAND_SEEK_TO_PREVIOUS,Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM);
+  if(customTransport||!canMove(player,1))
+   commands.removeAll(Player.COMMAND_SEEK_TO_NEXT,Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM);
+  return commands.build();
+ }
+
+ static boolean canMove(Player player,int direction){
+  if(player.getMediaMetadata().mediaType!=null&&player.getMediaMetadata().mediaType==androidx.media3.common.MediaMetadata.MEDIA_TYPE_RADIO_STATION)
+   return RadioPlaybackService.systemStationTarget(player,direction)!=null;
+  return direction<0?AudioPrevious.available(player):PlaybackNavigation.canMove(player,direction);
  }
 
  static void updatePrevious(MediaSession session,boolean showPrevious){
   for(MediaSession.ControllerInfo controller:session.getConnectedControllers()){
    boolean system=systemController(session,controller);
    session.setAvailableCommands(controller,system?systemCommands(sessionCommands(false)):sessionCommands(false),
-       system?systemPlayerCommands(showPrevious,!session.getMediaButtonPreferences().isEmpty()):playerCommands(showPrevious));
+       system?systemPlayerCommands(session.getPlayer(),showPrevious,!session.getMediaButtonPreferences().isEmpty()):playerCommands(showPrevious));
   }
  }
 
@@ -113,27 +120,53 @@ final class SystemPlaybackControls {
   MediaSession.ControllerInfo controller=session.getMediaNotificationControllerInfo();
   if(controller==null||!systemController(session,controller))return;
   SessionCommands custom=local?sessionCommands(false):carCommands();
-  session.setAvailableCommands(controller,systemCommands(custom),systemPlayerCommands(showPrevious,!buttons.isEmpty()));
+  session.setAvailableCommands(controller,systemCommands(custom),systemPlayerCommands(session.getPlayer(),showPrevious,!buttons.isEmpty()));
   List<CommandButton> layout=systemButtons(session.getPlayer(),buttons,showPrevious);
   session.setCustomLayout(controller,layout);
   session.setMediaButtonPreferences(controller,layout);
  }
 
+ static void updateVideo(MediaSession session,List<CommandButton> buttons){
+  update(session,buttons);
+  if(session==null)return;
+  MediaSession.ControllerInfo controller=session.getMediaNotificationControllerInfo();
+  if(controller==null||!systemController(session,controller))return;
+  session.setAvailableCommands(controller,sessionCommands(true),systemPlayerCommands(session.getPlayer(),false,true));
+  session.setCustomLayout(controller,buttons);
+  session.setMediaButtonPreferences(controller,buttons);
+ }
+
  private static List<CommandButton> systemButtons(Player player,List<CommandButton> seek,boolean showPrevious){
-  if(seek.isEmpty())return seek;
+  if(seek.isEmpty()&&!music(player))return seek;
   List<CommandButton> buttons=new ArrayList<>(seek);
-  if(showPrevious&&player.hasPreviousMediaItem())
+  if(showPrevious&&canMove(player,-1))
    buttons.add(new CommandButton.Builder(CommandButton.ICON_PREVIOUS).setDisplayName(UiText.text("Forrige"))
        .setSessionCommand(command(PREVIOUS)).setSlots(CommandButton.SLOT_BACK_SECONDARY).build());
-  if(player.hasNextMediaItem())
+  if(showPrevious&&canMove(player,1))
    buttons.add(new CommandButton.Builder(CommandButton.ICON_NEXT).setDisplayName(UiText.text("Næste"))
        .setSessionCommand(command(NEXT)).setSlots(CommandButton.SLOT_FORWARD_SECONDARY).build());
+  if(music(player)){
+   if(player.isCommandAvailable(Player.COMMAND_SET_SHUFFLE_MODE))
+    buttons.add(button(SHUFFLE,R.drawable.ic_music_shuffle,"Bland rækkefølgen"));
+   if(player.isCommandAvailable(Player.COMMAND_SET_REPEAT_MODE))
+    buttons.add(button(REPEAT,R.drawable.ic_transport_music_repeat,"Gentag"));
+  }
   return buttons;
  }
 
+ private static boolean music(Player player){return SaavnMusic.is(PlaybackTracker.key(player.getCurrentMediaItem()));}
+
  static boolean handleTrackCommand(Player player,String action){
+  if(SHUFFLE.equals(action)&&music(player)&&player.isCommandAvailable(Player.COMMAND_SET_SHUFFLE_MODE)){
+   MusicTransport.toggleShuffle(player);
+   return true;
+  }
+  if(REPEAT.equals(action)&&music(player)&&player.isCommandAvailable(Player.COMMAND_SET_REPEAT_MODE)){
+   MusicTransport.toggleRepeat(player);
+   return true;
+  }
   if(PREVIOUS.equals(action)){
-   if(player.hasPreviousMediaItem())player.seekToPreviousMediaItem();
+   if(canMove(player,-1))previous.press(player);
    return true;
   }
   if(NEXT.equals(action)){

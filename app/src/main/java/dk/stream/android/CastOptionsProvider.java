@@ -20,18 +20,33 @@ public final class CastOptionsProvider implements OptionsProvider {
  public CastOptions getCastOptions(Context context) {
   NotificationOptions notification=new NotificationOptions.Builder()
    .setSmallIconDrawableResId(R.drawable.brand_icon)
-   .setTargetActivityClassName(AudioPlayerActivity.class.getName())
+   .setTargetActivityClassName(PlayerEntry.class.getName())
    .setNotificationActionsProvider(new NotificationActionsProvider(context){
+    private int[] compact=new int[0];
     @Override public List<NotificationAction> getNotificationActions(){
-     CastSession session=CastPlayback.session(getApplicationContext());
+     Context app=getApplicationContext();
+     CastSession session=CastPlayback.session(app);
      RemoteMediaClient remote=session==null?null:session.getRemoteMediaClient();
-     boolean playing=remote!=null&&(remote.isPlaying()||remote.isBuffering());
-     return List.of(new NotificationAction.Builder().setAction(TOGGLE)
-      .setIconResId(playing?R.drawable.ic_pause:R.drawable.ic_play)
-      .setContentDescription(getApplicationContext().getString(playing?R.string.pause_action:R.string.play_action))
-      .build());
+     if(remote==null||remote.getMediaInfo()==null||CastPlayback.image(app)){
+      compact=new int[0];
+      return List.of();
+     }
+     boolean playing=remote.isPlaying()||remote.isBuffering();
+     boolean audio=CastPlayback.audio(app);
+     boolean seek=canSeek(remote);
+     boolean previous=audio&&canNavigate(app,remote,-1);
+     boolean next=audio&&canNavigate(app,remote,1);
+     var buttons=new java.util.ArrayList<NotificationAction>();
+     if(previous)buttons.add(action(app,SystemPlaybackControls.PREVIOUS,R.drawable.ic_previous,R.string.previous_action));
+     int start=buttons.size();
+     if(seek)buttons.add(action(app,SystemPlaybackControls.BACK,R.drawable.ic_transport_rewind_10,R.string.seek_back_10));
+     buttons.add(action(app,TOGGLE,playing?R.drawable.ic_pause:R.drawable.ic_play,playing?R.string.pause_action:R.string.play_action));
+     if(seek)buttons.add(action(app,SystemPlaybackControls.FORWARD,R.drawable.ic_transport_forward_10,R.string.seek_forward_10));
+     if(next)buttons.add(action(app,SystemPlaybackControls.NEXT,R.drawable.ic_next,R.string.next_action));
+     compact=seek?new int[]{start,start+1,start+2}:java.util.stream.IntStream.range(0,buttons.size()).toArray();
+     return buttons;
     }
-    @Override public int[] getCompactViewActionIndices(){return new int[]{0};}
+    @Override public int[] getCompactViewActionIndices(){return compact;}
    })
    .setStopLiveStreamDrawableResId(R.drawable.ic_pause)
    .build();
@@ -40,10 +55,58 @@ public final class CastOptionsProvider implements OptionsProvider {
     .setMediaIntentReceiverClassName(ControlsReceiver.class.getName())
     .setNotificationOptions(notification).build()).build();
  }
+ private static NotificationAction action(Context context,String action,int icon,int label){
+  return new NotificationAction.Builder().setAction(action).setIconResId(icon)
+   .setContentDescription(context.getString(label)).build();
+ }
+ private static boolean canSeek(RemoteMediaClient remote){
+  return !remote.isLiveStream()&&remote.getStreamDuration()>0;
+ }
+ private static RadioStation stationTarget(Context context,int direction){
+  RadioStation station=CastPlayback.radioStation(context);
+  if(station==null)return null;
+  try{return RadioFavoriteNavigation.adjacent(new LibraryStore(context).load(),station.id,direction);}
+  catch(Exception unavailable){return null;}
+ }
+ private static boolean canNavigate(Context context,RemoteMediaClient remote,int direction){
+  if(CastPlayback.radioStation(context)!=null)return stationTarget(context,direction)!=null;
+  return direction<0?AudioPrevious.available(remote):PlaybackNavigation.canMove(remote,direction);
+ }
+
+ public static final class PlayerEntry extends android.app.Activity {
+  @Override protected void onCreate(android.os.Bundle state){
+   super.onCreate(state);
+   startActivity(PlaybackNotices.playerIntent(this));
+   finish();
+  }
+ }
+
  public static final class ControlsReceiver extends MediaIntentReceiver {
+  private static final AudioPrevious previous=new AudioPrevious();
   @Override protected void onReceiveOtherAction(Context context,String action,Intent intent){
-   if(TOGGLE.equals(action))onReceiveActionTogglePlayback(CastPlayback.session(context));
-   else super.onReceiveOtherAction(context,action,intent);
+   CastSession session=CastPlayback.session(context);
+   RemoteMediaClient remote=session==null?null:session.getRemoteMediaClient();
+   if(remote==null)return;
+   switch(action){
+    case TOGGLE -> onReceiveActionTogglePlayback(session);
+    case SystemPlaybackControls.BACK, SystemPlaybackControls.FORWARD -> {
+     if(canSeek(remote)){
+      long position=AudioSeek.target(remote.getApproximateStreamPosition(),remote.getStreamDuration(),
+       SystemPlaybackControls.BACK.equals(action)?-1:1);
+      remote.seek(new com.google.android.gms.cast.MediaSeekOptions.Builder().setPosition(position).build());
+     }
+    }
+    case SystemPlaybackControls.PREVIOUS, SystemPlaybackControls.NEXT -> {
+     int direction=SystemPlaybackControls.PREVIOUS.equals(action)?-1:1;
+     if(!CastPlayback.audio(context)||!canNavigate(context,remote,direction))return;
+     if(CastPlayback.radioStation(context)!=null){
+      RadioStation station=stationTarget(context,direction);
+      if(station!=null)CastPlayback.playRadio(context,station);
+     }else if(direction<0)previous.press(remote);
+     else PlaybackNavigation.move(remote,direction);
+    }
+    default -> super.onReceiveOtherAction(context,action,intent);
+   }
   }
   @Override protected void onReceiveActionTogglePlayback(Session session){
    if(!(session instanceof CastSession cast))return;

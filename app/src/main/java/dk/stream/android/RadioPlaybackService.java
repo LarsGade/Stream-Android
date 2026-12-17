@@ -70,6 +70,12 @@ public final class RadioPlaybackService extends MediaLibraryService {
  static void refreshCarStartPage(){RadioPlaybackService service=active;if(service!=null&&service.carCallback!=null)service.carCallback.startPageChanged(service.session);}
  static LocalMedia selectedFile(){return active==null||active.player==null?null:CarAudioCatalog.file(active.player.getCurrentMediaItem());}
  static boolean playingFile(String uri){LocalMedia file=selectedFile();return file!=null&&file.uri.equals(uri)&&active.player.getPlayWhenReady()&&active.player.getPlaybackState()!=Player.STATE_ENDED;}
+ static RadioStation systemStationTarget(Player player,int direction){
+  RadioPlaybackService service=active;
+  if(service==null||service.sessionPlayer!=player||service.current==null)return null;
+  try{return RadioFavoriteNavigation.adjacent(new LibraryStore(service).load(),service.current.id,direction);}
+  catch(Exception unavailable){return null;}
+ }
  public static RadioStation selectedStation() {return active!=null && active.player!=null && (active.player.getPlaybackState()!=Player.STATE_IDLE||active.recovery.wanted())?active.current:null;}
  private ExoPlayer player;
  private final PlaybackLoudness loudness=new PlaybackLoudness();

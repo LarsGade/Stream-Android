@@ -91,7 +91,7 @@ public final class LocalAudioService extends MediaSessionService {
     else ParkedPlayback.clear(LocalAudioService.this);musicArtworkGeneration++;loadMusicArtwork(current);
     session.setSessionActivity(PlaybackNotices.open(LocalAudioService.this,30));changed();
    }
-   @Override public void onEvents(Player source,Player.Events events) {boolean audio=current!=null&&current.audio();SystemPlaybackControls.updateAudio(session,audio?SystemPlaybackControls.seekButtons(player):Collections.emptyList(),true,audio);changed();}
+   @Override public void onEvents(Player source,Player.Events events) {boolean audio=current!=null&&current.audio();if(audio)SystemPlaybackControls.updateAudio(session,SystemPlaybackControls.seekButtons(player),true,true);else SystemPlaybackControls.updateVideo(session,SystemPlaybackControls.seekButtons(player));changed();}
    @Override public void onPlayerError(PlaybackException error) {
     android.util.Log.e("StreamLocalPlayback","Local playback failed: "+error.getErrorCodeName(),error);
     String message="Filen kan ikke afspilles. Kontrollér filformat og adgang til filen.";
@@ -154,7 +154,7 @@ public final class LocalAudioService extends MediaSessionService {
  @Override public MediaSession onGetSession(MediaSession.ControllerInfo controller) {return session;}
  @Override public int onStartCommand(Intent intent,int flags,int startId) {
   super.onStartCommand(intent,flags,startId);if(intent==null) return START_NOT_STICKY;
-  if(current!=null&&current.audio()&&SystemPlaybackControls.seek(player,intent.getAction()))return START_NOT_STICKY;
+  if(current!=null&&SystemPlaybackControls.seek(player,intent.getAction()))return START_NOT_STICKY;
   if(STOP.equals(intent.getAction())) {dismissLocalPlayback();}
   else if(TOGGLE.equals(intent.getAction())) {if(current!=null) {if(player.getPlaybackState()==Player.STATE_ENDED) {player.seekTo(0);player.play();}else if(player.getPlayWhenReady()) player.pause();else {if(player.getPlaybackState()==Player.STATE_IDLE) player.prepare();player.play();}}}
   else if(PREVIOUS.equals(intent.getAction())){if(player.hasPreviousMediaItem())player.seekToPreviousMediaItem();}

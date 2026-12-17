@@ -142,7 +142,7 @@ public final class MainActivity extends AppCompatActivity {
   @Override public void onReceive(android.content.Context context,android.content.Intent intent) {if(DailyGuideJob.CHANGED.equals(intent.getAction())){epgAttempted.clear();loadAssignedGuides(false);}else if(LocalAudioService.CHANGED.equals(intent.getAction())) {if(activityStarted) syncLocalPlayback();
    ExoPlayer shared=LocalAudioService.player();
    LocalMedia current=LocalAudioService.current();
-   if(shared!=null&&current!=null&&shared.getPlaybackState()==Player.STATE_ENDED)advanceVideoQueue(current.uri);}else if(VIDEO_STOP.equals(intent.getAction())) stopPlaybackState();else if(VIDEO_TOGGLE.equals(intent.getAction())) togglePlaybackState();else if(SystemPlaybackControls.LIVE.equals(intent.getAction())&&playbackPanel.liveChannel())goToLive();}
+   if(shared!=null&&current!=null&&shared.getPlaybackState()==Player.STATE_ENDED)advanceVideoQueue(current.uri);}else if(VIDEO_STOP.equals(intent.getAction())) stopPlaybackState();else if(VIDEO_TOGGLE.equals(intent.getAction())) togglePlaybackState();else if(SystemPlaybackControls.LIVE.equals(intent.getAction())&&playbackPanel.liveChannel())goToLive();else if(player!=null&&!playbackPanel.liveChannel()&&!TvRecordingService.active())SystemPlaybackControls.seek(player,intent.getAction());}
  };
  private long resumePosition;
  private boolean pipLayout,pipWasFullscreen,pipWasActive;
@@ -212,7 +212,7 @@ public final class MainActivity extends AppCompatActivity {
  @Override public void onCreate(Bundle state) {
   androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES);
   super.onCreate(state);PlaybackNotices.rename(this);CastPlayback.init(this);videoMinimized=state!=null?state.getBoolean("videoMinimized",false):LocalAudioService.current()!=null;if(state!=null){replacingLocalFolder=state.getString("replacingLocalFolder");pickingMediaPage=state.getString("pickingMediaPage");pickingSubtitleFor=state.getString("pickingSubtitleFor","");}androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(),false);
-  android.content.IntentFilter transport=new android.content.IntentFilter(VIDEO_TOGGLE);transport.addAction(VIDEO_STOP);transport.addAction(SystemPlaybackControls.LIVE);transport.addAction(LocalAudioService.CHANGED);transport.addAction(DailyGuideJob.CHANGED);androidx.core.content.ContextCompat.registerReceiver(this,videoTransport,transport,androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
+  android.content.IntentFilter transport=new android.content.IntentFilter(VIDEO_TOGGLE);transport.addAction(VIDEO_STOP);transport.addAction(SystemPlaybackControls.LIVE);transport.addAction(SystemPlaybackControls.BACK);transport.addAction(SystemPlaybackControls.FORWARD);transport.addAction(LocalAudioService.CHANGED);transport.addAction(DailyGuideJob.CHANGED);androidx.core.content.ContextCompat.registerReceiver(this,videoTransport,transport,androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
   epgRepository=new EpgRepository(this);store=new LibraryStore(this);localLogos=LocalChannelLogos.load(this);setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
   try {
    library=store.load();
@@ -459,7 +459,7 @@ public final class MainActivity extends AppCompatActivity {
   if(CastPlayback.hasMedia(this)){
    if(CastPlayback.image(this))startActivity(ImageViewerActivity.reopenIntent(this));
    else if(CastPlayback.audio(this))startActivity(new android.content.Intent(this,AudioPlayerActivity.class).putExtra("cast",true));
-   else enterFullscreen();
+   else{enterFullscreen();playbackPanel.showControls();}
    return;
   }
   if(selected!=null&&player!=null){
@@ -735,8 +735,9 @@ public final class MainActivity extends AppCompatActivity {
   List<androidx.media3.session.CommandButton> buttons=Collections.emptyList();
   if(selected!=null&&!TvRecordingService.active()){
    if(playbackPanel.needsLive())buttons=Collections.singletonList(SystemPlaybackControls.liveButton());
+   else if(!playbackPanel.liveChannel()&&player!=null)buttons=SystemPlaybackControls.seekButtons(player);
   }
-  SystemPlaybackControls.update(videoSession,buttons);
+  SystemPlaybackControls.updateVideo(videoSession,buttons);
  }
  // Android exempts genuine media-session notifications from POST_NOTIFICATIONS.
  @android.annotation.SuppressLint({"MissingPermission","NotificationPermission"})
@@ -746,7 +747,9 @@ public final class MainActivity extends AppCompatActivity {
   boolean active=videoSession!=null&&selected!=null&&player!=null&&connectedCast()==null;
   if(active&&(videoAudioOnly||backgroundPlayback)&&player.getPlaybackState()!=Player.STATE_IDLE){
    var notification=PlaybackNotification.video(this,videoSession,videoAction(VIDEO_TOGGLE,10),videoAction(VIDEO_STOP,11),
-    playbackPanel.needsLive()?videoAction(SystemPlaybackControls.LIVE,12):null);
+    playbackPanel.needsLive()?videoAction(SystemPlaybackControls.LIVE,12):null,
+    !playbackPanel.liveChannel()&&!TvRecordingService.active()&&SystemPlaybackControls.canSeek(player)?videoAction(SystemPlaybackControls.BACK,13):null,
+    !playbackPanel.liveChannel()&&!TvRecordingService.active()&&SystemPlaybackControls.canSeek(player)?videoAction(SystemPlaybackControls.FORWARD,14):null);
    if(videoAudioOnly&&VideoAudioForegroundService.show(this,notification))return;
    VideoAudioForegroundService.hide(this);
    if(backgroundPlayback)manager.notify(notificationId,notification);

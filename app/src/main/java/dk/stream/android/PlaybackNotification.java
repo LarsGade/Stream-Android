@@ -12,13 +12,15 @@ import androidx.media3.session.MediaSession;
 public final class PlaybackNotification {
  private PlaybackNotification() { }
  public static Notification create(Context context,String channel,MediaSession session,PendingIntent toggle,PendingIntent stop) {
-  return create(context,channel,session,toggle,stop,null);
+  return create(context,channel,session,toggle,stop,null,null,null);
  }
  public static Notification radio(Context context,MediaSession session,PendingIntent toggle,PendingIntent stop){return create(context,"stream_radio",session,toggle,stop);}
- public static Notification video(Context context,MediaSession session,PendingIntent toggle,PendingIntent stop,PendingIntent goLive){return create(context,"stream_video",session,toggle,stop,goLive);}
+ public static Notification video(Context context,MediaSession session,PendingIntent toggle,PendingIntent stop,PendingIntent goLive,PendingIntent back,PendingIntent forward){
+  return create(context,"stream_video",session,toggle,stop,goLive,back,forward);
+ }
  static Notification local(Context context,MediaSession session,PendingIntent toggle,PendingIntent stop){return create(context,"stream_local",session,toggle,stop);}
  @SuppressWarnings("deprecation")
- private static Notification create(Context context,String channel,MediaSession session,PendingIntent toggle,PendingIntent stop,PendingIntent live){
+ private static Notification create(Context context,String channel,MediaSession session,PendingIntent toggle,PendingIntent stop,PendingIntent live,PendingIntent back,PendingIntent forward){
   if(Build.VERSION.SDK_INT>=26) {
    NotificationChannel settings=new NotificationChannel(channel,UiText.text(PlaybackNotices.channelName(channel)),NotificationManager.IMPORTANCE_LOW);settings.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
    ((NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE)).createNotificationChannel(settings);
@@ -33,28 +35,28 @@ public final class PlaybackNotification {
   builder.setColor(0xFF3686FF).setSmallIcon(R.drawable.brand_icon).setContentTitle(title)
    .setContentText(radio?programme:source).setSubText(programme==null?null:source).setContentIntent(PlaybackNotices.open(context,2000)).setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).setOngoing(playing).setDeleteIntent(stop).setShowWhen(false);
   PendingIntent previous=null,next=null;
-  if(local){if(LocalAudioService.current()!=null&&LocalAudioService.current().audio()&&player.hasPreviousMediaItem())previous=PendingIntent.getService(context,34,LocalAudioService.command(context,LocalAudioService.PREVIOUS),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);if(player.hasNextMediaItem())next=PendingIntent.getService(context,35,LocalAudioService.command(context,LocalAudioService.NEXT),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
-  if(radio&&RadioPlaybackService.selectedStation()!=null){
+  if(local&&LocalAudioService.current()!=null&&LocalAudioService.current().audio()){if(player.hasPreviousMediaItem())previous=PendingIntent.getService(context,34,LocalAudioService.command(context,LocalAudioService.PREVIOUS),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);if(player.hasNextMediaItem())next=PendingIntent.getService(context,35,LocalAudioService.command(context,LocalAudioService.NEXT),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
+  if(radio&&SystemPlaybackControls.canMove(player,-1)){
    previous=PendingIntent.getService(context,2034,RadioPlaybackService.internalIntent(context,RadioPlaybackService.PREVIOUS),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-   next=PendingIntent.getService(context,2035,RadioPlaybackService.internalIntent(context,RadioPlaybackService.NEXT),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
   }
+  if(radio&&SystemPlaybackControls.canMove(player,1))next=PendingIntent.getService(context,2035,RadioPlaybackService.internalIntent(context,RadioPlaybackService.NEXT),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
   if(car){if(player.hasPreviousMediaItem())previous=PendingIntent.getService(context,2034,RadioPlaybackService.internalIntent(context,RadioPlaybackService.PREVIOUS),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);if(player.hasNextMediaItem())next=PendingIntent.getService(context,2035,RadioPlaybackService.internalIntent(context,RadioPlaybackService.NEXT),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
-  boolean seekableAudio=(car||local&&LocalAudioService.current()!=null&&LocalAudioService.current().audio())&&SystemPlaybackControls.canSeek(player);
+  boolean seekableAudio=(car||local&&LocalAudioService.current()!=null)&&SystemPlaybackControls.canSeek(player);
   java.util.List<Integer> compact=new java.util.ArrayList<>();int index=0;
   if(previous!=null){
    builder.addAction(R.drawable.ic_previous,"Forrige",previous);
    if(!seekableAudio)compact.add(index);
    index++;
   }
-  if(seekableAudio){
-   addSeekAction(context,builder,local,true);
+  if(seekableAudio||back!=null){
+   addSeekAction(context,builder,local,true,back);
    compact.add(index++);
   }
   int icon=playing?R.drawable.ic_pause:R.drawable.ic_play;
   int label=playing?R.string.pause_action:R.string.play_action;
   builder.addAction(icon,context.getString(label),toggle);compact.add(index++);
-  if(seekableAudio){
-   addSeekAction(context,builder,local,false);
+  if(seekableAudio||forward!=null){
+   addSeekAction(context,builder,local,false,forward);
    compact.add(index++);
   }
   if(next!=null){
@@ -72,10 +74,10 @@ public final class PlaybackNotification {
   if(metadata.artworkData!=null) {android.graphics.Bitmap artwork=BitmapFactory.decodeByteArray(metadata.artworkData,0,metadata.artworkData.length);if(artwork!=null) builder.setLargeIcon(artwork);}
   return builder.build();
  }
- private static void addSeekAction(Context context,Notification.Builder builder,boolean local,boolean back){
+ private static void addSeekAction(Context context,Notification.Builder builder,boolean local,boolean back,PendingIntent seek){
   String action=back?SystemPlaybackControls.BACK:SystemPlaybackControls.FORWARD;
   android.content.Intent intent=local?LocalAudioService.command(context,action):RadioPlaybackService.internalIntent(context,action);
-  PendingIntent seek=PendingIntent.getService(context,back?2036:2037,intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+  if(seek==null)seek=PendingIntent.getService(context,back?2036:2037,intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
   builder.addAction(back?androidx.media3.session.R.drawable.media3_icon_skip_back_10:androidx.media3.session.R.drawable.media3_icon_skip_forward_10,
       context.getString(back?R.string.seek_back_10:R.string.seek_forward_10),seek);
  }
