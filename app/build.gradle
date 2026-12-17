@@ -7,7 +7,7 @@ android {
  compileSdk 37
  packaging { jniLibs { useLegacyPackaging = true } }
  sourceSets.main.jniLibs.srcDir(layout.buildDirectory.dir('generated/cast-codecs').get().asFile)
- defaultConfig { applicationId 'dk.stream.android'; minSdk 23; targetSdk 37; versionCode 662; versionName '1.55.419'; buildConfigField 'String', 'CAST_RECEIVER_APP_ID', '"' + receiverId + '"' }
+ defaultConfig { applicationId 'dk.stream.android'; minSdk 23; targetSdk 37; versionCode 663; versionName '1.55.420'; buildConfigField 'String', 'CAST_RECEIVER_APP_ID', '"' + receiverId + '"' }
  testOptions {
   unitTests.includeAndroidResources = true
   unitTests.all {

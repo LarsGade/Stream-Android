@@ -479,21 +479,48 @@ public final class PlaybackPanel extends FrameLayout {
    }
    distributeButtons(this,copies,copies.get(sources.indexOf(play)));
   }
+  private int primaryIndex(){
+   return indexOfChild(copies.get(sources.indexOf(play)));
+  }
+  private int visibleButtons(int from,int to){
+   int count=0;
+   for(int index=from;index<to;index++)if(getChildAt(index).getVisibility()!=GONE)count++;
+   return count;
+  }
   @Override protected void onMeasure(int widthSpec,int heightSpec){
-   int slot=balancedSlots(this,copies.get(sources.indexOf(play)),MeasureSpec.getSize(widthSpec),dp(52));
+   int primary=primaryIndex();
+   int side=Math.max(visibleButtons(0,primary),visibleButtons(primary+1,getChildCount()));
+   int size=Math.min(dp(44),MeasureSpec.getSize(widthSpec)/(side*2+1));
    for(int i=0;i<getChildCount();i++){
     View child=getChildAt(i);
     View source=sources.get(copies.indexOf(child));
-    int size=Math.min(slot,dp(44));
     float padding=source==play?0.25f:source==rewind||source==forward?0.13f:0.20f;
     int pad=Math.round(size*padding);
     child.setPadding(pad,pad,pad,pad);
     LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)child.getLayoutParams();
     lp.width=size;lp.height=size;
-    lp.leftMargin=(slot-size)/2;
-    lp.rightMargin=slot-size-lp.leftMargin;
    }
    super.onMeasure(widthSpec,heightSpec);
+  }
+  @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom){
+   int primary=primaryIndex();
+   int before=visibleButtons(0,primary),after=visibleButtons(primary+1,getChildCount());
+   int width=right-left,height=bottom-top;
+   float center=width/2f;
+   float span=(width-getChildAt(primary).getMeasuredWidth())/2f;
+   int remaining=before,next=0;
+   for(int i=0;i<getChildCount();i++){
+    View child=getChildAt(i);
+    if(child.getVisibility()==GONE)continue;
+    float x=center;
+    // Spread each side independently while keeping the primary control centered.
+    if(i<primary)x-=span*remaining--/before;
+    else if(i>primary)x+=span*++next/after;
+    if(getLayoutDirection()==LAYOUT_DIRECTION_RTL)x=width-x;
+    int childWidth=child.getMeasuredWidth(),childHeight=child.getMeasuredHeight();
+    int x0=Math.round(x-childWidth/2f),y0=(height-childHeight)/2;
+    child.layout(x0,y0,x0+childWidth,y0+childHeight);
+   }
   }
  }
  public void refresh() {

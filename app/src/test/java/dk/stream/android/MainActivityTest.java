@@ -737,6 +737,15 @@ public class MainActivityTest {
    if(button.getLeft()<play.getLeft())left++;else right++;
   }
   assertTrue(Math.abs(left-right)<=1);
+  View first=null,last=null;
+  for(int i=0;i<card.getChildCount();i++){
+   View button=card.getChildAt(i);
+   if(button.getVisibility()!=View.VISIBLE)continue;
+   if(first==null)first=button;
+   last=button;
+  }
+  assertEquals(0,first.getLeft());
+  assertEquals(card.getWidth(),last.getRight());
  }
  @Test public void tappingFullscreenCastCoverShowsPlaybackControls(){
   PlaybackPanel panel=ReflectionHelpers.getField(activity,"playbackPanel");
