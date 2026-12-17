@@ -119,6 +119,7 @@ public final class PlaybackPanel extends FrameLayout {
   play=button(buttons,R.drawable.ic_primary_play,R.string.play_action,actions::togglePlayback);
   play.setPadding(dp(14),dp(14),dp(14),dp(14));
   play.setImageTintList(android.content.res.ColorStateList.valueOf(Color.BLACK));
+  play.setColorFilter(Color.BLACK,android.graphics.PorterDuff.Mode.SRC_IN);
   play.setBackground(getContext().getDrawable(R.drawable.widget_queue_play_background));
   play.setScaleX(0.95f);
   play.setScaleY(0.95f);
@@ -417,7 +418,12 @@ public final class PlaybackPanel extends FrameLayout {
     ImageButton source=(ImageButton)buttons.getChildAt(index);
     ImageButton copy=(ImageButton)getChildAt(index);
     var drawable=source.getDrawable();
-    if(originals[index]!=drawable){
+    if(source==rewind||source==forward){
+     if(originals[index]!=drawable){
+      originals[index]=drawable;
+      copy.setImageResource(source==rewind?R.drawable.ic_transport_rewind_10:R.drawable.ic_transport_forward_10);
+     }
+    }else if(originals[index]!=drawable){
      originals[index]=drawable;
      if(drawable==null)copy.setImageDrawable(null);
      else if(drawable.getConstantState()!=null)
@@ -425,6 +431,7 @@ public final class PlaybackPanel extends FrameLayout {
     }
     copy.setImageTintMode(source.getImageTintMode());
     copy.setImageTintList(source.getImageTintList());
+    if(source==play)copy.setColorFilter(Color.BLACK,android.graphics.PorterDuff.Mode.SRC_IN);
     copy.setVisibility(live&&(source==rewind||source==forward)?GONE:source.getVisibility());
     copy.setEnabled(source.isEnabled());
     copy.setAlpha(source.getAlpha());
@@ -437,9 +444,10 @@ public final class PlaybackPanel extends FrameLayout {
    int slot=Math.min(dp(52),MeasureSpec.getSize(widthSpec)/Math.max(1,visible));
    for(int i=0;i<getChildCount();i++){
     View child=getChildAt(i);
-    boolean primary=buttons.getChildAt(i)==play;
-    int size=Math.min(slot,dp(primary?44:38));
-    int pad=Math.max(0,Math.round(size*(primary?0.25f:0.22f)));
+    View source=buttons.getChildAt(i);
+    int size=Math.min(slot,dp(44));
+    float padding=source==play?0.25f:source==rewind||source==forward?0.13f:0.20f;
+    int pad=Math.round(size*padding);
     child.setPadding(pad,pad,pad,pad);
     LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)child.getLayoutParams();
     lp.width=size;lp.height=size;

@@ -699,6 +699,17 @@ public class MainActivityTest {
   auto.setChecked(false);mini.setChecked(false);assertFalse(storage.saved.autoPlayLast);assertFalse(storage.saved.miniPlayer);
   assertFalse(ReflectionHelpers.<Boolean>callInstanceMethod(activity,"enterMiniPlayer"));
  }
+ @Test public void homeDoesNotCountAsAnInlineVideoSource(){
+  ReflectionHelpers.setField(activity,"videoPage","");
+  ReflectionHelpers.setField(activity,"destination","");
+  assertFalse(ReflectionHelpers.<Boolean>callInstanceMethod(activity,"onVideoPage"));
+  ReflectionHelpers.setField(activity,"videoPage","Film");
+  assertFalse(ReflectionHelpers.<Boolean>callInstanceMethod(activity,"onVideoPage"));
+  ReflectionHelpers.setField(activity,"destination","Film");
+  var favorites=(FavoriteViewSwitch)ReflectionHelpers.getField(activity,"destinationFavorites");
+  ReflectionHelpers.setField(activity,"videoPageFavorites",favorites.favoritesSelected());
+  assertTrue(ReflectionHelpers.<Boolean>callInstanceMethod(activity,"onVideoPage"));
+ }
  @Test public void videoCardUsesTheSameButtonsInSmallerSlots(){
   PlaybackPanel panel=ReflectionHelpers.getField(activity,"playbackPanel");
   panel.fullscreenLayout(true);
@@ -713,6 +724,7 @@ public class MainActivityTest {
    assertEquals(original.getContentDescription(),compact.getContentDescription());
    assertEquals(original.getVisibility(),compact.getVisibility());
    assertEquals(original.isEnabled(),compact.isEnabled());
+   if(compact.getVisibility()==View.VISIBLE)assertEquals(control(card,R.string.play_action).getMeasuredWidth(),compact.getMeasuredWidth());
   }
   assertTrue(control(card,R.string.play_action).getMeasuredWidth()<=44*activity.getResources().getDisplayMetrics().density);
  }

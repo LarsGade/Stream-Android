@@ -178,8 +178,7 @@ public final class MainActivity extends AppCompatActivity {
    LocalMedia current=LocalAudioService.current();
    if(current!=null){
     if(!current.audio()&&selected!=null&&current.uri.equals(selected.url)){
-     exitFullscreen();
-     showCastFile(current);
+     showCastFile(current,onVideoPage()&&!videoMinimized);
     }
     return;
    }
@@ -483,7 +482,7 @@ public final class MainActivity extends AppCompatActivity {
    video.setPlayer(player);
  }
  private boolean onVideoPage(){
-  return videoPage.equals(destination)&&(destination.isEmpty()||videoPageFavorites==destinationFavorites.favoritesSelected());
+  return !videoPage.isEmpty()&&videoPage.equals(destination)&&videoPageFavorites==destinationFavorites.favoritesSelected();
  }
  private void showVideoPanel(boolean visible){
   visible=visible&&!videoAudioOnly&&(fullscreen||pipLayout||onVideoPage()&&connectedCast()==null);
@@ -1542,7 +1541,7 @@ public final class MainActivity extends AppCompatActivity {
    }
    if(!file.uri.equals(CastPlayback.historyKey(this)))return;
    waitingCloudCastVideo=null;
-   boolean inline=videoPage.equals(destination)&&videoPageFavorites==destinationFavorites.favoritesSelected();
+   boolean inline=onVideoPage();
    showCastFile(file,inline);
    return;
   }
@@ -1551,7 +1550,7 @@ public final class MainActivity extends AppCompatActivity {
   if(cast.file.audio()){
    if(selected!=null&&PcloudDocument.is(selected.url))hideCloudCastVideo();
   }else if(selected==null||!cast.file.uri.equals(selected.url)){
-   showCastFile(cast.file,selected!=null&&!videoMinimized&&videoPage.equals(destination));
+   showCastFile(cast.file,selected!=null&&!videoMinimized&&onVideoPage());
   }
  }
 
