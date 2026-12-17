@@ -6,6 +6,14 @@ import static org.junit.Assert.*;
 
 public class LocalQueueTest {
  private LocalMedia file(String id,boolean audio) {return new LocalMedia("content://docs/"+id,id+(audio?".mp3":".mp4"),audio?"audio/mpeg":"video/mp4",false);}
+ @Test public void movieFileWithAnAudioMimeStillUsesTheVideoPlayer(){
+  var movie=new LocalMedia("content://docs/episode","Episode.mkv","audio/x-matroska",false);
+  var audio=new LocalMedia("content://docs/audio","Interview.webm","audio/webm",false);
+  assertTrue(movie.supported());
+  assertFalse(movie.audio());
+  assertTrue(audio.audio());
+ }
+
  @Test public void cloudCastSendsOnlySelectedFileWhileKeepingNavigationOrder() {
   LocalMedia first=file("first",false),next=file("next",false);
   LocalMedia selected=new LocalMedia("content://"+PcloudDocument.AUTHORITY+"/selected","selected.mp4","video/mp4",false);

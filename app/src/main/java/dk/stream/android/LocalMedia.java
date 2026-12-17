@@ -44,11 +44,12 @@ public final class LocalMedia {
  public String displayName() {if(folder) return name;return name.replaceFirst("(?i)\\.(mp3|m4a|m4b|aac|flac|wav|ogg|opus|wma|aiff|alac|mp4|mkv|webm|avi|mov|m4v|mpeg|mpg|3gp|ts|jpg|jpeg|png|gif|webp|bmp|heic|heif|avif|svg|tif|tiff|ico)$","");}
  public String displayFileName(){String label=displayName();int slash=label.lastIndexOf(" / ");return slash<0?label:label.substring(slash+3);}
  public boolean image() {return !folder&&(mime.startsWith("image/")||name.toLowerCase(Locale.ROOT).matches(".*\\.(jpg|jpeg|png|gif|webp|bmp|heic|heif|avif|svg|tif|tiff|ico)$"));}
- public boolean audio() {return !image()&&(mime.startsWith("audio/") || name.toLowerCase(Locale.ROOT).matches(".*\\.(mp3|m4a|m4b|aac|flac|wav|ogg|opus|wma|aiff|alac|amr|aif|oga|mka|ac3|eac3|dts)$"));}
+ public boolean audio() {return !image()&&!name.toLowerCase(Locale.ROOT).matches(".*\\.(mkv|avi|mov|m4v)$")&&(mime.startsWith("audio/") || name.toLowerCase(Locale.ROOT).matches(".*\\.(mp3|m4a|m4b|aac|flac|wav|ogg|opus|wma|aiff|alac|amr|aif|oga|mka|ac3|eac3|dts)$"));}
+ private boolean videoExtension(){return name.toLowerCase(Locale.ROOT).matches(".*\\.(mp4|mkv|webm|avi|mov|m4v|mpeg|mpg|3gp|ts)$");}
  static boolean retiredReference(String uri){
   return uri.startsWith("content://dk.stream.android.youtube/");
  }
- public boolean supported() {return !retiredReference(uri)&&(folder || image() || audio() || mime.startsWith("video/") || name.toLowerCase(Locale.ROOT).matches(".*\\.(mp4|mkv|webm|avi|mov|m4v|mpeg|mpg|3gp|ts)$"));}
+ public boolean supported() {return !retiredReference(uri)&&(folder || image() || audio() || mime.startsWith("video/") || videoExtension());}
  public JSONObject json() throws JSONException {
   JSONObject value=new JSONObject().put("uri",uri).put("name",name).put("mime",mime).put("folder",folder);
   if(!artwork.isEmpty())value.put("artwork",artwork);
