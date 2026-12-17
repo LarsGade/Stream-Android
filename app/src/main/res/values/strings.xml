@@ -246,4 +246,6 @@
  <string name="android_auto_default_view">Standardvisning</string>
  <string name="android_auto_tv_audio_only">TV (Kun lyd)</string>
  <string name="car_output_connected">Android Auto er tilsluttet</string>
+ <string name="video_orientation_landscape">Skift til liggende</string>
+ <string name="video_orientation_portrait">Skift til stående</string>
 </resources>

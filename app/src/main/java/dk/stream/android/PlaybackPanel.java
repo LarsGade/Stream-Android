@@ -19,6 +19,8 @@ public final class PlaybackPanel extends FrameLayout {
   default void pickSubtitle(){}
   default String programme(){return "";}
   default Player player(){return null;}
+  default boolean landscape(){return false;}
+  default void rotateFullscreen(){}
   default boolean audioModeAvailable(){return false;}
   default void playAudioOnly(){}
   void togglePlayback();void toggleFullscreen();void volumeFailed();
@@ -53,7 +55,7 @@ public final class PlaybackPanel extends FrameLayout {
  };}
  private final Actions actions;
  private final AudioManager audio;
- private final ImageButton play,mute,fullscreen,settings,back,rewind,forward,audioMode;
+ private final ImageButton play,mute,fullscreen,settings,back,rotate,rewind,forward,audioMode;
  private final SeekBar timeline;
  private final TextView title,programme,time;
  private boolean liveWasPaused;private long liveBaseline=androidx.media3.common.C.TIME_UNSET;
@@ -135,11 +137,25 @@ public final class PlaybackPanel extends FrameLayout {
   settings=new ImageButton(context);settings.setImageResource(R.drawable.ic_settings);settings.setImageTintList(android.content.res.ColorStateList.valueOf(Color.LTGRAY));settings.setBackgroundColor(Color.TRANSPARENT);PlaybackPressFeedback.apply(settings);settings.setContentDescription(context.getString(R.string.player_settings));settings.setPadding(dp(8),dp(8),dp(8),dp(8));buttons.addView(settings,new LinearLayout.LayoutParams(0,dp(44)));settings.setOnClickListener(this::showSettings);
   addView(controls,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
   back=new ImageButton(context);back.setImageResource(R.drawable.ic_expand_more);back.setContentDescription(UiText.text("Tilbage"));back.setImageTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));back.setBackgroundColor(Color.TRANSPARENT);PlaybackPressFeedback.apply(back);back.setPadding(dp(12),dp(12),dp(12),dp(12));FrameLayout.LayoutParams backPosition=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.START);backPosition.setMargins(dp(8),dp(8),dp(8),dp(8));addView(back,backPosition);back.setVisibility(GONE);back.setOnClickListener(view->{if(actions.fullscreen())actions.toggleFullscreen();});
+  rotate=new ImageButton(context);
+  rotate.setImageResource(R.drawable.ic_video_rotate);
+  rotate.setImageTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
+  rotate.setBackgroundColor(Color.TRANSPARENT);
+  rotate.setPadding(dp(12),dp(12),dp(12),dp(12));
+  PlaybackPressFeedback.apply(rotate);
+  FrameLayout.LayoutParams rotatePosition=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.START);
+  rotatePosition.setMarginStart(dp(56));
+  rotatePosition.topMargin=dp(8);
+  addView(rotate,rotatePosition);
+  rotate.setOnClickListener(view->{actions.rotateFullscreen();showControls();});
   outputs=new LinearLayout(context);outputs.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);outputs.setBackgroundColor(Color.TRANSPARENT);outputs.addView(new AndroidAutoOutputButton(context),new LinearLayout.LayoutParams(dp(40),dp(48)));outputs.addView(new BluetoothOutputButton(context),new LinearLayout.LayoutParams(dp(40),dp(48)));
   castOutput=new CastOutputButton(context){@Override public boolean performClick(){if(android.os.Build.VERSION.SDK_INT>=37&&context instanceof android.app.Activity&&context.checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")!=android.content.pm.PackageManager.PERMISSION_GRANTED){((android.app.Activity)context).requestPermissions(new String[]{"android.permission.ACCESS_LOCAL_NETWORK"},7301);return true;}return super.performClick();}};castOutput.setBackgroundColor(Color.TRANSPARENT);outputs.addView(castOutput,new LinearLayout.LayoutParams(dp(40),dp(48)));FrameLayout.LayoutParams outputPosition=new FrameLayout.LayoutParams(-2,dp(48),Gravity.TOP|Gravity.RIGHT);outputPosition.setMargins(0,0,0,0);addView(outputs,outputPosition);
   androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(this,(view,insets)->{
-   androidx.core.graphics.Insets cutout=insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.displayCutout());
-   controls.setPadding(fullscreenMode?cutout.left:0,0,fullscreenMode?cutout.right:0,fullscreenMode?cutout.bottom:0);FrameLayout.LayoutParams position=(FrameLayout.LayoutParams)back.getLayoutParams();position.setMarginStart(dp(8)+cutout.left);position.topMargin=dp(8)+cutout.top;back.setLayoutParams(position);outputCutoutTop=cutout.top;outputCutoutRight=cutout.right;positionOutputs();return insets;
+   androidx.core.graphics.Insets cutout=insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+    |androidx.core.view.WindowInsetsCompat.Type.systemBars());
+   controls.setPadding(fullscreenMode?cutout.left:0,0,fullscreenMode?cutout.right:0,fullscreenMode?cutout.bottom:0);FrameLayout.LayoutParams position=(FrameLayout.LayoutParams)back.getLayoutParams();position.setMarginStart(dp(8)+cutout.left);position.topMargin=dp(8)+cutout.top;back.setLayoutParams(position);
+   rotatePosition.setMarginStart(dp(56)+cutout.left);rotatePosition.topMargin=dp(8)+cutout.top;
+   rotate.setLayoutParams(rotatePosition);outputCutoutTop=cutout.top;outputCutoutRight=cutout.right;positionOutputs();return insets;
   });
   restoreVolume=Math.max(1,audio.getStreamVolume(AudioManager.STREAM_MUSIC));hideControls();refresh();setVisibility(GONE);
  }
@@ -177,14 +193,14 @@ public final class PlaybackPanel extends FrameLayout {
   else showControls();
  }
  public void showControls() {controls.setVisibility(VISIBLE);refresh();removeCallbacks(progressTick);post(progressTick);scheduleHide();}
- public void hideControls() {removeCallbacks(hideControls);removeCallbacks(progressTick);controls.setVisibility(GONE);back.setVisibility(GONE);video.hideController();}
+ public void hideControls() {removeCallbacks(hideControls);removeCallbacks(progressTick);controls.setVisibility(GONE);back.setVisibility(GONE);rotate.setVisibility(GONE);video.hideController();}
  public void fullscreenLayout(boolean enabled) {
   fullscreenMode=enabled;outputs.setBackgroundColor(Color.TRANSPARENT);castOutput.setBackgroundColor(Color.TRANSPARENT);controls.setPadding(0,0,0,0);positionOutputs();
   video.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
   hideControls();requestLayout();refresh();
  }
  private void positionOutputs(){FrameLayout.LayoutParams position=(FrameLayout.LayoutParams)outputs.getLayoutParams();position.topMargin=fullscreenMode?dp(8)+outputCutoutTop:0;position.rightMargin=fullscreenMode?dp(8)+outputCutoutRight:0;outputs.setLayoutParams(position);}
- private void scheduleHide() {removeCallbacks(hideControls);if(!tracking && controlsVisible()) postDelayed(hideControls,2500);}
+ private void scheduleHide() {removeCallbacks(hideControls);if(!tracking && controlsVisible()&&(!fullscreenMode||actions.landscape())) postDelayed(hideControls,2500);}
  @Override public boolean dispatchTouchEvent(MotionEvent event) {
   if(event.getActionMasked()==MotionEvent.ACTION_DOWN) removeCallbacks(hideControls);
   boolean handled=super.dispatchTouchEvent(event);
@@ -439,6 +455,8 @@ public final class PlaybackPanel extends FrameLayout {
   programme.setVisibility(currentProgramme.isEmpty()?GONE:VISIBLE);
   updateCastingArtwork();
   back.setVisibility(controlsVisible()&&fullscreenMode&&actions.fullscreen()&&!actions.pictureInPicture()?VISIBLE:GONE);
+  rotate.setVisibility(back.getVisibility());
+  rotate.setContentDescription(getContext().getString(actions.landscape()?R.string.video_orientation_portrait:R.string.video_orientation_landscape));
   refreshButtons();
   var remote=actions.castSession()==null?null:actions.castSession().getRemoteMediaClient();
   if(remote==null)appliedCastUrl=null;

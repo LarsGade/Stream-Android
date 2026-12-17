@@ -780,7 +780,12 @@ public class MainActivityTest {
   if(!panel.controlsVisible()) panel.video.performClick();control(panel,R.string.fullscreen_action).performClick();
   assertTrue(ReflectionHelpers.<Boolean>getField(activity,"fullscreen"));
   FrameLayout host=ReflectionHelpers.getField(activity,"fullscreenHost");assertSame(host,panel.getParent());
+  assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,activity.getRequestedOrientation());
+  control(panel,R.string.video_orientation_landscape).performClick();
   assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,activity.getRequestedOrientation());
+  assertSame(player,ReflectionHelpers.getField(activity,"player"));
+  control(panel,R.string.video_orientation_portrait).performClick();
+  assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,activity.getRequestedOrientation());
   activity.getOnBackPressedDispatcher().onBackPressed();
   assertFalse(ReflectionHelpers.<Boolean>getField(activity,"fullscreen"));assertSame(player,ReflectionHelpers.getField(activity,"player"));
   assertSame(ReflectionHelpers.getField(activity,"content"),panel.getParent());

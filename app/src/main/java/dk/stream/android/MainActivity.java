@@ -128,6 +128,7 @@ public final class MainActivity extends AppCompatActivity {
  private RadioBar fullscreenAudio;
  private boolean fullscreen;
  private int panelIndex,previousOrientation,previousCutoutMode;
+ private boolean fullscreenLandscape;
  private androidx.media3.session.MediaSession videoSession;
  private boolean backgroundPlayback;
  private int videoArtworkGeneration;
@@ -274,6 +275,8 @@ public final class MainActivity extends AppCompatActivity {
   status=text("",13,Color.LTGRAY);status.setVisibility(View.GONE);status.setPadding(dp(4),0,0,dp(8));root.addView(status);
   playbackPanel=new PlaybackPanel(this,new PlaybackPanel.Actions() {
    @Override public Player player(){return MainActivity.this.player;}
+   @Override public boolean landscape(){return fullscreenLandscape;}
+   @Override public void rotateFullscreen(){MainActivity.this.rotateFullscreen();}
    @Override public void pickSubtitle(){pickSubtitleFile();}
    @Override public String programme(){return currentTvProgramme(null);}
    @Override public boolean audioModeAvailable(){return selected!=null&&player!=null&&connectedCast()==null&&!TvRecordingService.active();}
@@ -2477,28 +2480,37 @@ public final class MainActivity extends AppCompatActivity {
   if(castingVideo)playbackPanel.setTitle(CastPlayback.title(this));
   if(onVideoPage())videoMinimized=false;
   fullscreen=true;
+  fullscreenLandscape=false;
   showVideoPanel(true);video.setKeepScreenOn(library.keepScreenOnFullscreen);FullscreenScreenAwake.apply(getWindow(),library.keepScreenOnFullscreen);
   collapseSettings();drawer.closeDrawer(androidx.core.view.GravityCompat.START);previousOrientation=getRequestedOrientation();
   if(android.os.Build.VERSION.SDK_INT>=28) previousCutoutMode=getWindow().getAttributes().layoutInDisplayCutoutMode;
   content.removeView(playbackPanel);fullscreenHost.addView(playbackPanel,new FrameLayout.LayoutParams(-1,-1));fullscreenHost.setVisibility(View.VISIBLE);drawer.setVisibility(View.GONE);
-  playbackPanel.fullscreenLayout(true);androidx.core.view.ViewCompat.requestApplyInsets(fullscreenHost);
-  androidx.core.view.WindowInsetsControllerCompat bars=androidx.core.view.WindowCompat.getInsetsController(getWindow(),getWindow().getDecorView());
-  bars.setSystemBarsBehavior(androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);bars.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+  playbackPanel.fullscreenLayout(true);
+  setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
   hideFullscreenSystemBars();
-  setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+  playbackPanel.showControls();
+ }
+ private void rotateFullscreen(){
+  if(!fullscreen||videoInPictureInPicture())return;
+  fullscreenLandscape=!fullscreenLandscape;
+  setRequestedOrientation(fullscreenLandscape
+   ?android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+   :android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+  hideFullscreenSystemBars();
  }
  private void exitFullscreen() {
   if(!fullscreen) return;
-  fullscreen=false;FullscreenScreenAwake.apply(getWindow(),false);fullscreenHost.removeView(playbackPanel);content.addView(playbackPanel,panelIndex,new LinearLayout.LayoutParams(-1,-2));fullscreenHost.setVisibility(View.GONE);drawer.setVisibility(View.VISIBLE);
+  fullscreen=false;fullscreenLandscape=false;FullscreenScreenAwake.apply(getWindow(),false);fullscreenHost.removeView(playbackPanel);content.addView(playbackPanel,panelIndex,new LinearLayout.LayoutParams(-1,-2));fullscreenHost.setVisibility(View.GONE);drawer.setVisibility(View.VISIBLE);
   playbackPanel.fullscreenLayout(false);showVideoPanel(!videoMinimized);video.setKeepScreenOn(playbackPanel.getVisibility()==View.VISIBLE&&player!=null&&player.isPlaying());getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
   if(android.os.Build.VERSION.SDK_INT>=28) {android.view.WindowManager.LayoutParams params=getWindow().getAttributes();params.layoutInDisplayCutoutMode=previousCutoutMode;getWindow().setAttributes(params);}
   androidx.core.view.WindowCompat.getInsetsController(getWindow(),getWindow().getDecorView()).show(androidx.core.view.WindowInsetsCompat.Type.systemBars());setRequestedOrientation(previousOrientation);hideFullscreenSystemBars();
  }
  private void hideFullscreenSystemBars() {
-  if(!fullscreen) {
+  if(!fullscreen||!fullscreenLandscape) {
    getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
    androidx.core.view.WindowCompat.getInsetsController(getWindow(),getWindow().getDecorView()).show(androidx.core.view.WindowInsetsCompat.Type.systemBars());
-   if(content!=null)androidx.core.view.ViewCompat.requestApplyInsets(content);
+   if(fullscreen)androidx.core.view.ViewCompat.requestApplyInsets(fullscreenHost);
+   else if(content!=null)androidx.core.view.ViewCompat.requestApplyInsets(content);
    return;
   }
   androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(),false);
