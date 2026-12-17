@@ -55,6 +55,7 @@ public final class LocalFilesPanel extends LinearLayout {
  private final Adapter adapter=new Adapter();
  private boolean favorites,closed,headingManaged;
  private String page="Lokale filer";
+ boolean remembersProgress(){return !"Lokale filer".equals(page)&&!"Cloud".equals(page);}
  private int generation;
  private Future<?> folderTask;
  private String displayedQuery="";
@@ -540,7 +541,7 @@ public final class LocalFilesPanel extends LinearLayout {
    SearchSourceIcon sourceIcon=showSearchSource()?SearchSourceIcon.forUri(entry.uri):null;
    boolean playable=!entry.folder&&!entry.image();
    boolean playing=playable&&(actions.playing(entry)||CastPlayback.playingLocal(getContext(),entry.uri));
-   return finishRow(row,name,entry.uri,playable&&!PlaybackHistory.music(entry),playing,sourceIcon);
+   return finishRow(row,name,entry.uri,playable&&remembersProgress()&&!PlaybackHistory.music(entry),playing,sourceIcon);
   }
   private View folderRow(String title){
    TextView label=new TextView(getContext());

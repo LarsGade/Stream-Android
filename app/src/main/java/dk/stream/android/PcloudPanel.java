@@ -113,7 +113,7 @@ public final class PcloudPanel extends LinearLayout {
    name.setMaxLines(2);name.setEllipsize(android.text.TextUtils.TruncateAt.END);name.setGravity(Gravity.CENTER_VERTICAL);AudioFileDuration.addTitle(row,name,entry);
    if(SearchQuery.ready(search.getText()))SearchSourceIcon.CLOUD.appendTo(row);
    row.setLayoutParams(new AbsListView.LayoutParams(-1,MediaRowHeight.pixels(name)));
-   return ProgressRows.wrap(row,entry.uri,!entry.folder&&!entry.image()&&!PlaybackHistory.music(entry));
+   return ProgressRows.wrap(row,entry.uri,false);
   }
  }
 }

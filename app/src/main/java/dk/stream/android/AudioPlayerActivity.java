@@ -185,7 +185,7 @@ public final class AudioPlayerActivity extends AppCompatActivity {
   String date=podcast&&file!=null?file.publicationDate:"";
   publicationDate.setText(date.isEmpty()?"":"("+date+")");
   publicationDate.setVisibility(date.isEmpty()?View.GONE:View.VISIBLE);
-  updatePodcastStatus(podcast,musicUri,running);
+  updatePodcastStatus(podcast&&(file==null||!file.historyDisabled)&&!CastPlayback.historyDisabled(this),musicUri,running);
   updateArtwork(remote,player);
   progress.setEnabled(seekable);if(!tracking)progress.setProgress(seekable?(int)Math.min(1000,position*1000/duration):0);time.setText(liveContent?"":format(position)+(duration>0?" / "+format(duration):""));toggle.setImageResource(running?R.drawable.ic_primary_pause:R.drawable.ic_primary_play);toggle.setContentDescription(UiText.text(running?"Pause":"Afspil"));
  }

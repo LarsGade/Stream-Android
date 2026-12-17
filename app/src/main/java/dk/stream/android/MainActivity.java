@@ -322,7 +322,7 @@ public final class MainActivity extends AppCompatActivity {
    public void pickFiles() {pickLocal(false);}
    public void pickFolder() {replacingLocalFolder=null;pickLocal(true);}
    public void changeFolder(LocalMedia entry) {replacingLocalFolder=entry.uri;pickLocal(true);}
-   public void play(LocalMedia entry) {List<LocalMedia> queue=localPanel.playbackEntries();rememberFileList(entry,queue);playLocal(entry,0,queue);localPanel.refreshStreamingResults();}
+   public void play(LocalMedia entry) {List<LocalMedia> queue=localPanel.playbackEntries();rememberFileList(entry,queue);playLocal(entry.withHistoryDisabled(!localPanel.remembersProgress()),0,queue);localPanel.refreshStreamingResults();}
    public boolean playing(LocalMedia entry){return isFilePlaying(entry);}
    public List<Library.Entry> searchStreams(Playlist.Kind kind,String query,int limit){return combinedCatalog.search(kind,query,limit);}
    public List<Library.Entry> searchSeries(String query,int limit){return seriesIndex.searchSeries(query,limit);}
@@ -345,7 +345,7 @@ public final class MainActivity extends AppCompatActivity {
   pcloudPanel=new PcloudPanel(this,new PcloudPanel.Actions(){
    public void folderSearchChanged(String query){destinationSearch.setTextSilently(query);}
    public void signIn(){showPcloudLogin(()->openDestination("Cloud",false));}
-   public Library library(){return library;}public boolean save(Runnable mutation){return changeLibrary(mutation);}public void play(LocalMedia entry,List<LocalMedia> queue){rememberFileList(entry,queue);playLocal(entry,0,queue);}public boolean playing(LocalMedia entry){return isFilePlaying(entry);}public void navigationChanged(boolean inside){}
+   public Library library(){return library;}public boolean save(Runnable mutation){return changeLibrary(mutation);}public void play(LocalMedia entry,List<LocalMedia> queue){rememberFileList(entry,queue);playLocal(entry.withHistoryDisabled(true),0,queue);}public boolean playing(LocalMedia entry){return isFilePlaying(entry);}public void navigationChanged(boolean inside){}
   });pcloudPanel.setVisibility(View.GONE);root.addView(pcloudPanel,new LinearLayout.LayoutParams(-1,0,1));
   favoriteHub=new FavoriteHub(this,new FavoriteHub.Actions(){
    public void folderSearchChanged(String query){destinationSearch.setTextSilently(query);}
@@ -667,7 +667,8 @@ public final class MainActivity extends AppCompatActivity {
   long position=player!=null?Math.max(0,player.getCurrentPosition()):resumePosition;
   CastSession session=connectedCast();
   if(session!=null && session.getRemoteMediaClient()!=null) position=Math.max(0,session.getRemoteMediaClient().getApproximateStreamPosition());
-  long saved=selected.kind==Playlist.Kind.TV?0:position;Playlist.Channel channel=tvAnchor!=null?tvAnchor.channel:selected;
+  LocalMedia file=localPlayerAttached?LocalAudioService.current():null;
+  long saved=selected.kind==Playlist.Kind.TV||file!=null&&file.historyDisabled||CastPlayback.historyDisabled(this)?0:position;Playlist.Channel channel=tvAnchor!=null?tvAnchor.channel:selected;
   changeLibrary(()->{library.lastPlayed=channel;library.lastPlayedPosition=saved;});
  }
  private boolean miniPlaybackReady() {return !videoAudioOnly && (fullscreen||onVideoPage()) && library.miniPlayer && supportsMiniPlayer() && selected!=null && player!=null && player.getPlayWhenReady() && connectedCast()==null;}

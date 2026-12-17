@@ -12,7 +12,7 @@ import org.json.*;
 public final class LocalMedia {
  public final String uri,name,mime;
  final String artwork, publicationDate, podcastCoverKey;
- final boolean podcast;
+ final boolean podcast,historyDisabled;
  final long durationMs;
  public final boolean folder;
  public LocalMedia(String uri,String name,String mime,boolean folder) {
@@ -25,9 +25,10 @@ public final class LocalMedia {
   this(uri,name,mime,folder,artwork,podcast,publicationDate,0);
  }
  LocalMedia(String uri,String name,String mime,boolean folder,String artwork,boolean podcast,String publicationDate,long durationMs) {
-  this(uri,name,mime,folder,artwork,podcast,publicationDate,durationMs,"");
+  this(uri,name,mime,folder,artwork,podcast,publicationDate,durationMs,"",false);
  }
- private LocalMedia(String uri,String name,String mime,boolean folder,String artwork,boolean podcast,String publicationDate,long durationMs,String podcastCoverKey) {
+ private LocalMedia(String uri,String name,String mime,boolean folder,String artwork,boolean podcast,String publicationDate,long durationMs,String podcastCoverKey,boolean historyDisabled) {
+  this.historyDisabled=historyDisabled;
   this.podcastCoverKey=podcastCoverKey;
   this.durationMs=Math.max(0,durationMs);
   this.publicationDate=publicationDate==null?"":publicationDate;
@@ -38,9 +39,17 @@ public final class LocalMedia {
  }
  LocalMedia withPodcastCover(String key){
   String coverKey=key==null?"":key;
-  return podcastCoverKey.equals(coverKey)?this:new LocalMedia(uri,name,mime,folder,artwork,podcast,publicationDate,durationMs,coverKey);
+  return podcastCoverKey.equals(coverKey)?this:new LocalMedia(uri,name,mime,folder,artwork,podcast,publicationDate,durationMs,coverKey,historyDisabled);
  }
- LocalMedia asPodcast(){return podcast?this:new LocalMedia(uri,name,mime,folder,artwork,true,publicationDate,durationMs,podcastCoverKey);}
+ LocalMedia asPodcast(){return podcast?this:new LocalMedia(uri,name,mime,folder,artwork,true,publicationDate,durationMs,podcastCoverKey,historyDisabled);}
+ LocalMedia withHistoryDisabled(boolean disabled){
+  return disabled==historyDisabled?this:new LocalMedia(uri,name,mime,folder,artwork,podcast,publicationDate,durationMs,podcastCoverKey,disabled);
+ }
+ JSONObject playbackJson() throws JSONException {
+  JSONObject value=json();
+  if(historyDisabled)value.put("historyDisabled",true);
+  return value;
+ }
  public String displayName() {if(folder) return name;return name.replaceFirst("(?i)\\.(mp3|m4a|m4b|aac|flac|wav|ogg|opus|wma|aiff|alac|mp4|mkv|webm|avi|mov|m4v|mpeg|mpg|3gp|ts|jpg|jpeg|png|gif|webp|bmp|heic|heif|avif|svg|tif|tiff|ico)$","");}
  public String displayFileName(){String label=displayName();int slash=label.lastIndexOf(" / ");return slash<0?label:label.substring(slash+3);}
  public boolean image() {return !folder&&(mime.startsWith("image/")||name.toLowerCase(Locale.ROOT).matches(".*\\.(jpg|jpeg|png|gif|webp|bmp|heic|heif|avif|svg|tif|tiff|ico)$"));}
@@ -59,7 +68,7 @@ public final class LocalMedia {
   if(durationMs>0)value.put("durationMs",durationMs);
   return value;
  }
- public static LocalMedia from(JSONObject value) throws JSONException {return new LocalMedia(value.getString("uri"),value.getString("name"),value.optString("mime",""),value.optBoolean("folder"),value.optString("artwork"),value.optBoolean("podcast"),value.optString("publicationDate",""),value.optLong("durationMs",0),value.optString("podcastCoverKey",""));}
+ public static LocalMedia from(JSONObject value) throws JSONException {return new LocalMedia(value.getString("uri"),value.getString("name"),value.optString("mime",""),value.optBoolean("folder"),value.optString("artwork"),value.optBoolean("podcast"),value.optString("publicationDate",""),value.optLong("durationMs",0),value.optString("podcastCoverKey",""),value.optBoolean("historyDisabled"));}
  public static LocalMedia describe(Context context,Uri uri,boolean tree) {
   if(tree) uri=DocumentsContract.buildDocumentUriUsingTree(uri,DocumentsContract.getTreeDocumentId(uri));
   String name="",mime=context.getContentResolver().getType(uri);

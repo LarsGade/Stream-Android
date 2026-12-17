@@ -20,7 +20,7 @@ final class ParkedPlayback {
 
  private ParkedPlayback(RadioStation radio,LocalMedia file,Playlist.Channel video,long position,long duration){
   this.radio=radio;this.file=file;this.video=video;
-  this.position=PlaybackHistory.music(file)?0:Math.max(0,position);
+  this.position=PlaybackHistory.music(file)||file!=null&&file.historyDisabled?0:Math.max(0,position);
   this.duration=Math.max(0,duration);
  }
 
@@ -61,7 +61,7 @@ final class ParkedPlayback {
  private JSONObject json(boolean portable)throws Exception{
   JSONObject result=new JSONObject().put("position",position).put("duration",duration);
   if(radio!=null)result.put("radio",radio.toJson());
-  else if(file!=null)result.put("file",file.json());
+  else if(file!=null)result.put("file",file.playbackJson());
   else{
    JSONObject channel=new JSONObject().put("name",video.name).put("url",video.url)
     .put("kind",video.kind.name()).put("logo",video.logoUrl).put("epgId",video.epgId).put("epgName",video.epgName);

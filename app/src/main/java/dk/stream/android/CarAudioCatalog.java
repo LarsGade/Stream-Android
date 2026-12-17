@@ -230,7 +230,7 @@ final class CarAudioCatalog {
   for(LocalMedia file:files)result.add(item(context,file,true).buildUpon().setMediaId(id(file)+suffix).build());
   return result;
  }
- static MediaItem item(Context context,LocalMedia file,boolean playable){if(!accepts(file)||playable&&file.folder)throw new IllegalArgumentException("Not an audio file");android.os.Bundle extras=new android.os.Bundle();try{extras.putString("car_file",file.json().toString());}catch(JSONException impossible){throw new IllegalArgumentException(impossible);}extras.putBoolean("history_live",false);
+ static MediaItem item(Context context,LocalMedia file,boolean playable){if(!accepts(file)||playable&&file.folder)throw new IllegalArgumentException("Not an audio file");android.os.Bundle extras=new android.os.Bundle();try{extras.putString("car_file",file.playbackJson().toString());}catch(JSONException impossible){throw new IllegalArgumentException(impossible);}extras.putBoolean("history_live",false);extras.putBoolean("history_disabled",file.historyDisabled);
   String title=file.displayFileName();
   boolean podcast=MediaFallback.podcast(file);
   MediaMetadata.Builder metadata=file.folder?AndroidAutoPages.folderMetadata(title,extras)

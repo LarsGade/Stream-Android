@@ -132,7 +132,7 @@ public final class CastPlayback {
   int request=selection();
   cloudVideoRetried=true;
   localLoadPending=true;
-  long position=Math.max(cloudVideoPosition,PlaybackHistory.get(application,file.uri).resume());
+  long position=Math.max(cloudVideoPosition,PlaybackHistory.resume(application,file));
   new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{
    if(!selectionCurrent(request))return;
    if(remote(application)!=remote||remote.getPlayerState()!=MediaStatus.PLAYER_STATE_IDLE
@@ -228,6 +228,7 @@ public final class CastPlayback {
    SaavnSong song=SaavnMusic.is(file.uri)?SaavnMusic.peek(SaavnMusic.id(file.uri)):null;
    if(song!=null){metadata=new MediaMetadata(MediaMetadata.MEDIA_TYPE_MUSIC_TRACK);metadata.putString(MediaMetadata.KEY_TITLE,song.title);if(!song.artist.isEmpty())metadata.putString(MediaMetadata.KEY_ARTIST,song.artist);if(!song.album.isEmpty())metadata.putString(MediaMetadata.KEY_ALBUM_TITLE,song.album);String subtitle=UiText.text(PlaybackText.SOURCE);if(!song.artist.isEmpty())subtitle+=" · "+song.artist;if(!song.album.isEmpty())subtitle+=" · "+song.album;metadata.putString(MediaMetadata.KEY_SUBTITLE,subtitle);}
    if(PlaybackHistory.music(file))metadata.putString("streamMusic","1");
+   if(file.historyDisabled)metadata.putString("streamHistoryDisabled","1");
    if(logos.get(i)!=null)metadata.addImage(new com.google.android.gms.common.images.WebImage(android.net.Uri.parse(logos.get(i))));
    MediaInfo.Builder media=new MediaInfo.Builder(urls.get(i)).setContentType(mime(file)).setStreamType(MediaInfo.STREAM_TYPE_BUFFERED).setMetadata(metadata);if(song!=null&&song.duration>0)media.setStreamDuration(song.duration*1000);MediaInfo info=media.build();items[i]=new MediaQueueItem.Builder(info).setAutoplay(autoplay||i!=queue.start).build();}
   com.google.android.gms.common.api.PendingResult<RemoteMediaClient.MediaChannelResult> load;
@@ -255,6 +256,11 @@ public final class CastPlayback {
   MediaInfo info=client==null?null:client.getMediaInfo();
   if(info==null||info.getMetadata()==null)return "";
   return RadioProgramme.subtitle(info.getMetadata().getString("programmeTitle"),title(context));
+ }
+ static boolean historyDisabled(Context context){
+  RemoteMediaClient remote=remote(context);
+  MediaInfo info=remote==null?null:remote.getMediaInfo();
+  return info!=null&&info.getMetadata()!=null&&"1".equals(info.getMetadata().getString("streamHistoryDisabled"));
  }
  static boolean playingMusic(Context context){
   RemoteMediaClient remote=remote(context);

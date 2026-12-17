@@ -223,7 +223,7 @@ final class FavoriteHub extends LinearLayout {
   row.setMinimumHeight(minimum);
   row.setLayoutParams(new AbsListView.LayoutParams(-1,recent||programme.isEmpty()?minimum:ViewGroup.LayoutParams.WRAP_CONTENT));
   String key=file!=null?file.uri:item.stream!=null?item.stream.channel.url:"";
-  boolean eligible=file!=null?!file.folder&&!file.image()&&!PlaybackHistory.music(file):
+  boolean eligible=file!=null?!file.folder&&!file.image()&&!file.historyDisabled&&!PlaybackHistory.music(file):
    item.stream!=null&&item.stream.channel.kind!=Playlist.Kind.TV&&item.stream.channel.seriesId==null;
   View wrapped=ProgressRows.wrap(row,key,eligible);
   if(recent)ProgressRows.bind(wrapped,key,eligible,()->actions.playing(item));

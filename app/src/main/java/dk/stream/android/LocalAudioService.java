@@ -30,10 +30,10 @@ public final class LocalAudioService extends MediaSessionService {
   // Pass only a small token through Binder, even for very large folders. If the process
   // dies before delivery, the selected URI remains a valid single-item fallback.
   pendingQueue=new LocalQueue(displayed,entry);pendingToken=UUID.randomUUID().toString();
-  return command(context,PLAY).putExtra("queue",pendingToken).putExtra("uri",entry.uri).putExtra("name",entry.name).putExtra("mime",entry.mime).putExtra("artwork",entry.artwork).putExtra("podcast",entry.podcast).putExtra("publicationDate",entry.publicationDate).putExtra("podcastCoverKey",entry.podcastCoverKey);
+  return command(context,PLAY).putExtra("queue",pendingToken).putExtra("uri",entry.uri).putExtra("name",entry.name).putExtra("mime",entry.mime).putExtra("artwork",entry.artwork).putExtra("podcast",entry.podcast).putExtra("publicationDate",entry.publicationDate).putExtra("podcastCoverKey",entry.podcastCoverKey).putExtra("historyDisabled",entry.historyDisabled);
  }
  public static MediaItem item(LocalMedia entry) {
-  android.os.Bundle extras=new android.os.Bundle();extras.putString("mime",entry.mime);extras.putString("name",entry.name);extras.putBoolean("podcast",entry.podcast);extras.putString("artwork",entry.artwork);extras.putString("publicationDate",entry.publicationDate);extras.putString("podcastCoverKey",entry.podcastCoverKey);
+  android.os.Bundle extras=new android.os.Bundle();extras.putString("mime",entry.mime);extras.putString("name",entry.name);extras.putBoolean("podcast",entry.podcast);extras.putBoolean("history_disabled",entry.historyDisabled);extras.putString("artwork",entry.artwork);extras.putString("publicationDate",entry.publicationDate);extras.putString("podcastCoverKey",entry.podcastCoverKey);
   int mediaType=entry.audio()?MediaMetadata.MEDIA_TYPE_MUSIC:MediaMetadata.MEDIA_TYPE_VIDEO;
   if(MediaFallback.podcast(entry))mediaType=MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE;
   MediaMetadata metadata=PlaybackText.metadata(entry.displayName()).setMediaType(mediaType).setExtras(extras).build();
@@ -84,7 +84,7 @@ public final class LocalAudioService extends MediaSessionService {
     if(item==null) {current=null;SystemPlaybackControls.updatePrevious(session,false);changed();return;}
     android.os.Bundle extras=item.mediaMetadata.extras;
     current=new LocalMedia(item.mediaId,extras==null?String.valueOf(item.mediaMetadata.title):extras.getString("name",String.valueOf(item.mediaMetadata.title)),extras==null?"":extras.getString("mime",""),false,extras==null?"":extras.getString("artwork",""),extras!=null&&extras.getBoolean("podcast"),extras==null?"":extras.getString("publicationDate",""));
-    if(extras!=null)current=current.withPodcastCover(extras.getString("podcastCoverKey",""));
+    if(extras!=null)current=current.withPodcastCover(extras.getString("podcastCoverKey","")).withHistoryDisabled(extras.getBoolean("history_disabled"));
     SystemPlaybackControls.updatePrevious(session,current.audio());
     RecentPlayback.rememberFileQueue(LocalAudioService.this,current,queue);
     if(current.audio())LastAudio.file(LocalAudioService.this,current);
@@ -161,7 +161,7 @@ public final class LocalAudioService extends MediaSessionService {
   else if(NEXT.equals(intent.getAction())){if(player.hasNextMediaItem())player.seekToNextMediaItem();}
   else if(PLAY.equals(intent.getAction())) {
    try {
-    LocalMedia entry=new LocalMedia(intent.getStringExtra("uri"),intent.getStringExtra("name"),intent.getStringExtra("mime"),false,intent.getStringExtra("artwork"),intent.getBooleanExtra("podcast",false),intent.getStringExtra("publicationDate")).withPodcastCover(intent.getStringExtra("podcastCoverKey"));
+    LocalMedia entry=new LocalMedia(intent.getStringExtra("uri"),intent.getStringExtra("name"),intent.getStringExtra("mime"),false,intent.getStringExtra("artwork"),intent.getBooleanExtra("podcast",false),intent.getStringExtra("publicationDate")).withPodcastCover(intent.getStringExtra("podcastCoverKey")).withHistoryDisabled(intent.getBooleanExtra("historyDisabled",false));
     if(entry.image())throw new IllegalArgumentException("Use image viewer");
     if(SaavnMusic.is(entry.uri))SaavnMusic.load(this);
     boolean resumeParked=intent.getBooleanExtra("resumeParked",false);

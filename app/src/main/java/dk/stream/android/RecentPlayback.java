@@ -30,7 +30,7 @@ final class RecentPlayback {
 
  static List<LocalMedia> unfinishedHome(Context context,String snapshot){
   List<LocalMedia> items=readHome(snapshot);
-  items.removeIf(file->!PlaybackHistory.music(file)&&finished(context,file.uri));
+  items.removeIf(file->!file.historyDisabled&&!PlaybackHistory.music(file)&&finished(context,file.uri));
   return items;
  }
 
@@ -40,7 +40,7 @@ final class RecentPlayback {
  }
 
  private static org.json.JSONObject homeFile(LocalMedia file)throws org.json.JSONException{
-  return new org.json.JSONObject().put("file",file.json());
+  return new org.json.JSONObject().put("file",file.playbackJson());
  }
 
  private static void rememberHome(Context context,LocalMedia file)throws org.json.JSONException{
@@ -56,7 +56,7 @@ final class RecentPlayback {
    JSONArray saved=new JSONArray(context.getSharedPreferences(STORE,0).getString(key(music),"[]"));
    for(int i=0;i<saved.length()&&entries.size()<LIMIT;i++){
     LocalMedia entry=LocalMedia.from(saved.getJSONObject(i));
-    if((PlaybackHistory.music(entry)||!finished(context,entry.uri))&&(!music||entries.stream().noneMatch(previous->sameSong(previous.uri,entry.uri))))entries.add(entry);
+    if((entry.historyDisabled||PlaybackHistory.music(entry)||!finished(context,entry.uri))&&(!music||entries.stream().noneMatch(previous->sameSong(previous.uri,entry.uri))))entries.add(entry);
    }
   }catch(Exception invalid){}
   return entries;
@@ -66,9 +66,9 @@ final class RecentPlayback {
   try{
    if(!file.folder&&file.audio())rememberHome(context,file);
    if(!music&&!MediaFallback.podcast(file))return;
-   JSONArray updated=new JSONArray().put(file.json());
+   JSONArray updated=new JSONArray().put(file.playbackJson());
    for(LocalMedia entry:read(context,music))
-    if(updated.length()<LIMIT&&!(music?sameSong(entry.uri,file.uri):entry.uri.equals(file.uri)))updated.put(entry.json());
+    if(updated.length()<LIMIT&&!(music?sameSong(entry.uri,file.uri):entry.uri.equals(file.uri)))updated.put(entry.playbackJson());
    context.getSharedPreferences(STORE,0).edit().putString(key(music),updated.toString()).apply();
    if(music)RadioPlaybackService.refreshCarMusicRecents();
   }catch(Exception invalid){}
@@ -135,7 +135,7 @@ final class RecentPlayback {
  }
  private static org.json.JSONObject videoJson(FavoriteLists.Item item)throws org.json.JSONException{
   var value=new org.json.JSONObject();
-  if(item.file!=null)return value.put("file",item.file.json());
+  if(item.file!=null)return value.put("file",item.file.playbackJson());
   Playlist.Channel channel=item.stream.channel;
   return value.put("source",item.stream.sourceId).put("name",channel.name).put("url",channel.url)
    .put("group",channel.group).put("logo",channel.logoUrl).put("epgId",channel.epgId).put("epgName",channel.epgName);
@@ -148,7 +148,7 @@ final class RecentPlayback {
    String scope=fileScope(selected);
    JSONArray saved=new JSONArray();
    for(LocalMedia file:queue)
-    if(!file.folder&&!file.image()&&(scope.equals("files")||file.audio()))saved.put(file.json());
+    if(!file.folder&&!file.image()&&(scope.equals("files")||file.audio()))saved.put(file.playbackJson());
    rememberQueue(context,scope,selected.uri,saved);
   }catch(Exception ignored){}
  }

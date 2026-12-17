@@ -18,6 +18,18 @@ public class RecentPlaybackQueueTest {
   return new LocalMedia("content://test/"+name,name+".mp3","audio/mpeg",false).asPodcast();
  }
 
+ @Test public void standaloneFilePlaybackDoesNotReuseProgressFromTheSamePodcastSource()throws Exception{
+  PlaybackHistory.reload();
+  LocalMedia source=episode("shared-source");
+  LocalMedia standalone=source.withHistoryDisabled(true);
+  PlaybackHistory.record(context,source.uri,25_000,100_000,false,true);
+  assertEquals(0,PlaybackHistory.resume(context,standalone));
+  assertEquals(25_000,PlaybackHistory.resume(context,source));
+  assertEquals(false,LocalMedia.from(standalone.json()).historyDisabled);
+  assertEquals(true,LocalMedia.from(standalone.playbackJson()).historyDisabled);
+  assertEquals(true,new LocalQueue(List.of(source,episode("next")),standalone).entries.get(1).historyDisabled);
+ }
+
  @Test public void oldMusicProgressIsIgnoredWhilePodcastProgressStillResumes(){
   PlaybackHistory.reload();
   LocalMedia song=new LocalMedia("content://test/song-with-history","Song.mp3","audio/mpeg",false);
