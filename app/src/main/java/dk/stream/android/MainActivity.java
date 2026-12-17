@@ -467,8 +467,10 @@ public final class MainActivity extends AppCompatActivity {
   if(file!=null){
    if(file.audio())startActivity(new android.content.Intent(this,AudioPlayerActivity.class).putExtra("local",true));
    else{syncLocalPlayback();enterFullscreen();}
-  }else if(RadioPlaybackService.audioPlayer()!=null){
+  }else if(RadioPlaybackService.selectedFile()!=null||RadioPlaybackService.selectedStation()!=null){
    startActivity(new android.content.Intent(this,AudioPlayerActivity.class).putExtra("local",false));
+  }else if(ParkedPlayback.read(this)!=null){
+   openFullscreenAudio();
   }
  }
  private void collapseSettings(){if(settingsContent==null||settingsToggle==null)return;settingsContent.setVisibility(View.GONE);settingsToggle.setSelected(false);setDrawerButtonIcons(settingsToggle,R.drawable.ic_settings,R.drawable.ic_expand_more);settingsToggle.setContentDescription(UiText.text("Indstillinger, fold ud"));}
@@ -975,6 +977,7 @@ public final class MainActivity extends AppCompatActivity {
    public boolean openPlayingList(){return MainActivity.this.openPlayingList();}
    public void resumeParked(ParkedPlayback choice){
     if(recordingBlocked())return;
+    if(choice.video!=null||choice.file!=null&&!choice.file.audio())closeFullscreenAudio();
     if(choice.radio!=null){
      requestNotificationPermission();
      androidx.core.content.ContextCompat.startForegroundService(MainActivity.this,RadioPlaybackService.playIntent(MainActivity.this,choice.radio));
@@ -2441,8 +2444,9 @@ public final class MainActivity extends AppCompatActivity {
  private boolean videoInPictureInPicture(){
   return pipLayout||android.os.Build.VERSION.SDK_INT>=24&&isInPictureInPictureMode();
  }
- private void openFullscreenAudio(){
-  if(fullscreenAudio!=null||selected==null||player==null)return;
+ void openFullscreenAudio(){
+  if(fullscreenAudio!=null||fullscreen||videoInPictureInPicture())return;
+  if((selected==null||player==null)&&ParkedPlayback.read(this)==null)return;
   PlaybackKeyboard.hide(this);
   fullscreenAudio=new RadioBar(this,()->{},barVideoActions(()->{}),this::closeFullscreenAudio);
   androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(fullscreenAudio,(view,insets)->{

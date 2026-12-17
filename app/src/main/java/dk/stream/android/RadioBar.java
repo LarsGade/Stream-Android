@@ -493,12 +493,19 @@ public final class RadioBar extends SwipePlaybackBar {
   getContext().startService(RadioPlaybackService.internalIntent(getContext(),RadioPlaybackService.TRANSPORT_TOGGLE));post(this::refresh);
  }
  private void openCover(){
-  if(parked!=null)return;
+  if(parked!=null){open();return;}
   if(PlaybackListOrigin.open(getContext(),PlaybackListOrigin.activeKey(getContext())))return;
   if(video==null||!video.openPlayingList())open();
  }
  private void open(){
-  if(parked!=null)return;
+  if(parked!=null){
+   if(fullPlayer)return;
+   Context context=getContext();
+   if(context instanceof MainActivity main)main.openFullscreenAudio();
+   else context.startActivity(new Intent(context,MainActivity.class)
+    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("openFullPlayer",true));
+   return;
+  }
   if(CastPlayback.image(getContext())){getContext().startActivity(ImageViewerActivity.reopenIntent(getContext()));return;}
   if(CastPlayback.hasMedia(getContext())){
    if(!CastPlayback.audio(getContext())&&video!=null)video.open();

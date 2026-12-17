@@ -42,6 +42,25 @@ public class FullscreenOutputButtonsTest {
   assertEquals(View.GONE,outputs.getChildAt(2).getVisibility());
  }
 
+ @Test public void tappingParkedRadioOpensFullscreenWithoutStartingPlayback(){
+  org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication())
+   .grantPermissions("dk.stream.android.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION");
+  try(var controller=org.robolectric.Robolectric.buildActivity(MainActivity.class).setup()){
+   MainActivity activity=controller.get();
+   ParkedPlayback.selectRadio(activity,new RadioStation("test","Test FM","https://example.org/radio",""));
+   RadioBar card=org.robolectric.util.ReflectionHelpers.getField(activity,"miniBar");
+   card.refresh();
+   assertEquals(View.VISIBLE,card.getVisibility());
+
+   card.performClick();
+
+   RadioBar fullscreen=org.robolectric.util.ReflectionHelpers.getField(activity,"fullscreenAudio");
+   assertNotNull(fullscreen);
+   assertEquals(View.VISIBLE,fullscreen.getVisibility());
+   assertNull(RadioPlaybackService.selectedStation());
+  }
+ }
+
  @Test public void bluetoothAppearsWhenAnAudioDeviceConnects(){
   var context=RuntimeEnvironment.getApplication();
   var manager=context.getSystemService(android.media.AudioManager.class);
