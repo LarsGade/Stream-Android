@@ -113,7 +113,7 @@ final class OpenSpotSaavnApi {
    }
    if(!hasExactArtist(matches.values(),query)&&SearchQuery.exactArtist("L.O.C.",query)){
     // A track title gives a more specific catalog query than these three initials.
-    try{findSongCredits("Nyt fra vestfronten",query,matches,creditedSongs);}
+    try{findSongCredits("Momentet",query,matches,creditedSongs);}
     catch(IOException unavailable){if(cancelled)throw unavailable;}
    }
   }
@@ -170,8 +170,7 @@ final class OpenSpotSaavnApi {
    try{
     SaavnSong track=parse(song,false);
     boolean exactCredit=artists.stream().anyMatch(artist->SearchQuery.exactArtist(artist.name,query));
-    for(String name:track.artist.split(","))exactCredit|=SearchQuery.exactArtist(name.trim(),query);
-    if(exactCredit)creditedSongs.putIfAbsent(track.id,track);
+    if(exactCredit||track.creditsArtist(query))creditedSongs.putIfAbsent(track.id,track);
    }catch(JSONException invalid){/* A credit can still identify a real profile without a playable song. */}
   }
  }

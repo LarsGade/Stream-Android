@@ -123,7 +123,7 @@ public class OpenSpotSaavnApiTest {
   assertEquals(1,result.items.size());
   assertEquals("real",result.items.get(0).id);
   for(int index=0;index<5;index++)proxiedUrl();
-  assertEquals("Nyt fra vestfronten",proxiedUrl().queryParameter("q"));
+  assertEquals("Momentet",proxiedUrl().queryParameter("q"));
  }
 
  @Test public void artistSearchReturnsCreditedInternetTracksWithoutAProfileId()throws Exception{
@@ -131,7 +131,7 @@ public class OpenSpotSaavnApiTest {
   for(int index=0;index<2;index++)proxy(new JSONObject().put("songs",new JSONArray()));
   proxy(new JSONObject().put("artists",new JSONObject().put("data",new JSONArray())));
   proxy(new JSONObject().put("results",new JSONArray()
-   .put(new JSONObject().put("id","right").put("title","Nyt fra vestfronten")
+   .put(new JSONObject().put("id","right").put("title","Momentet (feat. U$O)")
     .put("more_info",new JSONObject().put("singers","L.O.C.")))
    .put(new JSONObject().put("id","wrong").put("title","L.O.C.").put("singers","Star Boy LOC"))));
 
@@ -153,6 +153,14 @@ public class OpenSpotSaavnApiTest {
   assertEquals(2,result.lastPage);
   assertFalse(result.hasMore);
   for(int page=1;page<=3;page++)assertEquals(String.valueOf(page),proxiedUrl().queryParameter("p"));
+ }
+ @Test public void rememberedSongKeepsItsArtistCreditAfterReload()throws Exception{
+  var known=new SaavnSong("jiosaavn_right","Momentet (feat. U$O)","L.O.C.","","","",232);
+  var restored=SaavnSong.parse(known.json());
+
+  assertTrue(restored.creditsArtist("l.o.c."));
+  assertFalse(restored.creditsArtist("U$O"));
+  assertFalse(restored.creditsArtist("Star Boy LOC"));
  }
  @Test public void fileArtistSearchLooksAtTheArtistPartOfTheFilename(){
   assertTrue(SearchQuery.fileArtistMatches("L.O.C. - Nyt fra vestfronten","l.o.c."));

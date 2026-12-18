@@ -191,7 +191,17 @@ public final class MusicActivity extends AppCompatActivity {
   int type=searchType,requestedPage=append&&text.equals(lastQuery)&&type==lastType&&selectedEntity==null?page+1:0;lastQuery=text;lastType=type;if(favorites)rememberFavoriteView(false);setFavoritesMode(false);favoriteTab.setFavorites(false);beforeFavorites=null;selectedEntity=null;entityResults=type!=OpenSpotSaavnApi.SONG;
   int request=++generation;api.cancel();OpenSpotSaavnApi connection=new OpenSpotSaavnApi(library.openSpotApiUrl,library.openSpotProxyUrl);api=connection;setLoadingMusic(true);setStatus("");more.setVisibility(View.GONE);
   if(type==OpenSpotSaavnApi.ARTIST)showSearchStatus("Søger efter kunstnere på internettet …");
-  if(requestedPage==0){collectionHistory.clear();tracks.clear();entities.clear();adapter.notifyDataSetChanged();}
+  if(requestedPage==0){
+   collectionHistory.clear();
+   tracks.clear();
+   entities.clear();
+   if(type==OpenSpotSaavnApi.ARTIST){
+    for(SaavnSong known:SaavnMusic.cached(this))
+     if(known.creditsArtist(text))tracks.add(known);
+    tracks.sort(Comparator.comparing(song->song.title,String.CASE_INSENSITIVE_ORDER));
+   }
+   adapter.notifyDataSetChanged();
+  }
   worker.execute(()->{if(closed||request!=generation)return;try{
    if(type==OpenSpotSaavnApi.SONG){OpenSpotSaavnApi.Page response=connection.searchMusic(SearchQuery.term(text),requestedPage);SaavnMusic.remember(this,response.songs);handler.post(()->{if(closed||request!=generation)return;
    mergeSongs(response.songs,requestedPage);page=requestedPage;setLoadingMusic(false);setStatus(response.summary(tracks.size()));more.setVisibility(response.hasMore?View.VISIBLE:View.GONE);});}
@@ -209,8 +219,10 @@ public final class MusicActivity extends AppCompatActivity {
      if(type==OpenSpotSaavnApi.ARTIST){
       if(entities.stream().anyMatch(artist->SearchQuery.exactArtist(artist.name,text))){
        entities.removeIf(artist->!SearchQuery.exactArtist(artist.name,text));
-       tracks.clear();
-      }else if(requestedPage==0)tracks.addAll(response.creditedSongs);
+      }
+      Set<String> songIds=new HashSet<>();
+      for(SaavnSong song:tracks)songIds.add(song.id);
+      for(SaavnSong song:response.creditedSongs)if(songIds.add(song.id))tracks.add(song);
       entities.sort(SearchQuery.artistOrder(text));
      }
      page=type==OpenSpotSaavnApi.ARTIST?response.lastPage:requestedPage;
