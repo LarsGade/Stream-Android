@@ -28,10 +28,6 @@ public final class MusicActivity extends AppCompatActivity {
  private MainActivity mainActivity;
  private RadioBar playbackBar;
  private SpacedRadioGroup searchChoices;
- static void openArtist(Context context,String uri,String name){
-  context.startActivity(new Intent(context,MusicActivity.class)
-   .putExtra("artistSong",uri).putExtra("artistName",name));
- }
  static MainActivity videoHost(){return videoHost.get();}
  static void setVideoHost(MainActivity activity){videoHost=new java.lang.ref.WeakReference<>(activity);}
  private final Runnable tick=new Runnable(){public void run(){refreshPlayer();handler.postDelayed(this,500);}};
@@ -51,7 +47,6 @@ public final class MusicActivity extends AppCompatActivity {
   });LinearLayout.LayoutParams favoriteSpace=new LinearLayout.LayoutParams(-1,dp(42));
   searchChoices=new SpacedRadioGroup(this,false);SpacedRadioGroup choices=searchChoices;int choicePadding=getResources().getDimensionPixelSize(R.dimen.search_choice_vertical_padding);choices.setPadding(0,choicePadding,0,choicePadding);String[] labels={"Sang","Kunstner","Album"};for(int i=0;i<labels.length;i++){RadioButton choice=new RadioButton(this);choice.setId(View.generateViewId());choice.setTag(i);choice.setText(UiText.text(labels[i]));choice.setTextColor(Color.WHITE);choice.setTextSize(14);choice.setButtonDrawable(R.drawable.music_choice_indicator);choice.setPaddingRelative(dp(6),0,0,0);choice.setButtonTintList(new android.content.res.ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{0xFF3686FF,0xFFAAAAAA}));choices.addChoice(choice,dp(44));if(i==searchType)choices.check(choice.getId());}root.addView(choices);root.addView(favoriteTab,favoriteSpace);choices.setOnCheckedChangeListener((group,id)->{View selected=group.findViewById(id);if(selected==null)return;int type=(Integer)selected.getTag();if(searchType==type)return;searchType=type;if(status!=null){api.cancel();generation++;if(favorites)rememberFavoriteView(false);setFavoritesMode(false);favoriteTab.setFavorites(false);beforeFavorites=null;selectedEntity=null;entityResults=false;tracks.clear();entities.clear();adapter.notifyDataSetChanged();setLoadingMusic(false);more.setVisibility(View.GONE);setStatus("");if(!query.getText().toString().trim().isEmpty())searchLive();}});
   status=text("",14,0xFFAAAAAA);status.setVisibility(View.GONE);status.setPadding(dp(4),dp(8),dp(4),dp(8));
-  root.addView(status,new LinearLayout.LayoutParams(-1,-2));
   folderHeading=new FolderBrowseHeading(this,()->backWithinMusic(),true);
   root.addView(folderHeading,new LinearLayout.LayoutParams(-1,-2));
   recentHeading=text(getString(R.string.recent_audio_heading),16,Color.WHITE);
@@ -102,7 +97,7 @@ public final class MusicActivity extends AppCompatActivity {
   more=small(UiText.text("Vis flere"),()->{if(selectedEntity!=null)openCollection(selectedEntity,true);else search(true);});more.setVisibility(View.GONE);root.addView(more,new LinearLayout.LayoutParams(-1,dp(40)));
   getOnBackPressedDispatcher().addCallback(this,new androidx.activity.OnBackPressedCallback(true){@Override public void handleOnBackPressed(){if(!backWithinMusic())navigateBack();}});
   mainActivity=videoHost.get();if(mainActivity!=null&&mainActivity.isDestroyed())mainActivity=null;playbackBar=new RadioBar(this,()->{},mainActivity==null?null:mainActivity.barVideoActions(this::openVideoPlayer));PlaybackDock.placeBelowContent(root,playbackBar);if(saved==null&&!getIntent().hasExtra("artistSong")&&(getIntent().hasExtra("startupFavorites")?getIntent().getBooleanExtra("startupFavorites",false):Boolean.TRUE.equals(library.pageFavorites.get("Musik"))))showFavorites();if(saved!=null){searchBox.setTextSilently(saved.getString("query",""));if(saved.getBoolean("favorites")){if(saved.containsKey("favoriteReturnCollectionId"))selectedEntity=new OpenSpotSaavnApi.Entity(saved.getInt("favoriteReturnCollectionType",1),saved.getString("favoriteReturnCollectionId"),saved.getString("favoriteReturnCollectionName",""),"",saved.getString("favoriteReturnCollectionImage",""));setLoadingMusic(true);showFavorites();}else if(saved.containsKey("collectionId"))openCollection(new OpenSpotSaavnApi.Entity(saved.getInt("collectionType",1),saved.getString("collectionId"),saved.getString("collectionName",""),"",saved.getString("collectionImage","")),false);else if(!query.getText().toString().trim().isEmpty())search(false);}refreshPlayer();if(saved==null&&getIntent().hasExtra("albumSong")){String uri=getIntent().getStringExtra("albumSong");if(SaavnMusic.is(uri)){SaavnSong albumSong=SaavnMusic.peek(SaavnMusic.id(uri));if(albumSong!=null)openAlbum(albumSong);}}
-  if (saved == null && getIntent().hasExtra("artistSong")) openPlayingArtist(getIntent().getStringExtra("artistSong"),getIntent().getStringExtra("artistName"));
+  if (saved == null && getIntent().hasExtra("artistSong")) openPlayingArtist(getIntent().getStringExtra("artistSong"));
   else if (saved == null && !favorites && selectedEntity == null) focusSearch();
  }
  private void focusSearch() {
@@ -146,7 +141,6 @@ public final class MusicActivity extends AppCompatActivity {
   }
  }
  private void setStatus(String value){status.setText(value);status.setVisibility(View.GONE);}
- private void showSearchStatus(String value){status.setText(UiText.text(value));status.setVisibility(View.VISIBLE);}
  private void openVideoPlayer(){
   startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("openFullPlayer",true));
   finish();
@@ -190,60 +184,12 @@ public final class MusicActivity extends AppCompatActivity {
   searchBox.cancelPending();String text=query.getText().toString().trim();if(!SearchQuery.ready(text)){api.cancel();generation++;tracks.clear();entities.clear();entityResults=false;adapter.notifyDataSetChanged();setLoadingMusic(false);more.setVisibility(View.GONE);setStatus("");return;}
   int type=searchType,requestedPage=append&&text.equals(lastQuery)&&type==lastType&&selectedEntity==null?page+1:0;lastQuery=text;lastType=type;if(favorites)rememberFavoriteView(false);setFavoritesMode(false);favoriteTab.setFavorites(false);beforeFavorites=null;selectedEntity=null;entityResults=type!=OpenSpotSaavnApi.SONG;
   int request=++generation;api.cancel();OpenSpotSaavnApi connection=new OpenSpotSaavnApi(library.openSpotApiUrl,library.openSpotProxyUrl);api=connection;setLoadingMusic(true);setStatus("");more.setVisibility(View.GONE);
-  if(type==OpenSpotSaavnApi.ARTIST)showSearchStatus("Søger efter kunstnere på internettet …");
-  if(requestedPage==0){
-   collectionHistory.clear();
-   tracks.clear();
-   entities.clear();
-   if(type==OpenSpotSaavnApi.ARTIST){
-    Set<String> seen=new HashSet<>();
-    for(SaavnSong known:SaavnMusic.cached(this)){
-     OpenSpotSaavnApi.Entity artist=OpenSpotSaavnApi.artistProfile(known);
-     if(artist!=null&&SearchQuery.exactArtist(artist.name,text)&&seen.add(artist.id))entities.add(artist);
-    }
-    entities.sort(SearchQuery.artistOrder(text));
-   }
-   adapter.notifyDataSetChanged();
-  }
+  if(requestedPage==0){collectionHistory.clear();tracks.clear();entities.clear();adapter.notifyDataSetChanged();}
   worker.execute(()->{if(closed||request!=generation)return;try{
    if(type==OpenSpotSaavnApi.SONG){OpenSpotSaavnApi.Page response=connection.searchMusic(SearchQuery.term(text),requestedPage);SaavnMusic.remember(this,response.songs);handler.post(()->{if(closed||request!=generation)return;
    mergeSongs(response.songs,requestedPage);page=requestedPage;setLoadingMusic(false);setStatus(response.summary(tracks.size()));more.setVisibility(response.hasMore?View.VISIBLE:View.GONE);});}
-   else{
-    OpenSpotSaavnApi.EntityPage response=type==OpenSpotSaavnApi.ARTIST
-     ?connection.searchArtists(text,requestedPage):connection.searchEntities(SearchQuery.term(text),requestedPage,type);
-    handler.post(()->{
-     if(closed||request!=generation)return;
-     Set<String> seen=new HashSet<>();
-     for(OpenSpotSaavnApi.Entity entity:entities)seen.add(entity.id);
-     for(OpenSpotSaavnApi.Entity entity:response.items)
-      if((type==OpenSpotSaavnApi.ARTIST||!SearchQuery.exact(text)||SearchQuery.matches(entity.name,text))
-        &&seen.add(entity.id))entities.add(entity);
-     if(type==OpenSpotSaavnApi.ARTIST){
-      if(entities.stream().anyMatch(artist->SearchQuery.exactArtist(artist.name,text))){
-       entities.removeIf(artist->!SearchQuery.exactArtist(artist.name,text));
-      }
-      entities.sort(SearchQuery.artistOrder(text));
-     }
-     page=type==OpenSpotSaavnApi.ARTIST?response.lastPage:requestedPage;
-     setLoadingMusic(false);
-     adapter.notifyDataSetChanged();
-     if(type==OpenSpotSaavnApi.ARTIST&&entities.isEmpty()){
-      showSearchStatus(response.hasMore?"Ingen match i de gennemgåede internetresultater."
-       :"Ingen match fra internetkilden.");
-     }else setStatus("");
-     more.setVisibility(response.hasMore?View.VISIBLE:View.GONE);
-     openExactArtist(response.hasMore);
-    });
-   }
-  }catch(Exception failure){
-   if(type!=OpenSpotSaavnApi.ARTIST)showFailure(request,failure);
-   else handler.post(()->{
-    if(closed||request!=generation)return;
-    setLoadingMusic(false);
-    showSearchStatus("Internetkildens kunstnersøgning kunne ikke gennemføres.");
-    if(requestedPage>0)more.setVisibility(View.VISIBLE);
-   });
-  }});
+   else{OpenSpotSaavnApi.EntityPage response=connection.searchEntities(SearchQuery.term(text),requestedPage,type);handler.post(()->{if(closed||request!=generation)return;if(requestedPage==0)entities.clear();Set<String> seen=new HashSet<>();for(OpenSpotSaavnApi.Entity entity:entities)seen.add(entity.id);for(OpenSpotSaavnApi.Entity entity:response.items)if((!SearchQuery.exact(text)||SearchQuery.matches(entity.name,text))&&seen.add(entity.id))entities.add(entity);if(type==OpenSpotSaavnApi.ARTIST)Collections.sort(entities,(left,right)->Boolean.compare(right.danishArtist,left.danishArtist));page=requestedPage;setLoadingMusic(false);adapter.notifyDataSetChanged();setStatus(entities.size()+" "+(type==OpenSpotSaavnApi.ARTIST?"kunstnere":"album"));more.setVisibility(response.hasMore?View.VISIBLE:View.GONE);openExactArtist();});}
+  }catch(Exception failure){showFailure(request,failure);}});
  }
  private void openCollection(OpenSpotSaavnApi.Entity entity,boolean append){
   searchBox.cancelPending();
@@ -277,14 +223,12 @@ public final class MusicActivity extends AppCompatActivity {
   boolean recent=!fromFavorites&&selectedEntity==null&&query.getText().toString().trim().isEmpty();
   OpenSpotSaavnApi connection=new OpenSpotSaavnApi(library.openSpotApiUrl,library.openSpotProxyUrl);
   api=connection;
-  boolean fromArtist=!fromFavorites&&selectedEntity!=null&&selectedEntity.type==OpenSpotSaavnApi.ARTIST;
-  List<LocalMedia> displayed=fromFavorites?visibleFavoriteQueue():new ArrayList<>();
-  if(fromArtist)for(SaavnSong track:visibleTracks)displayed.add(SaavnMusic.media(track));
+  List<LocalMedia> displayed=fromFavorites?visibleFavoriteQueue():Collections.emptyList();
   worker.execute(()->{
    try{
     SaavnSong song=SaavnMusic.resolve(this,selected.id,false);
     if(closed||request!=generation||casting&&!CastPlayback.selectionCurrent(castRequest))return;
-    List<SaavnSong> tracks=fromFavorites||fromArtist||recent?Collections.emptyList():albumTracks(connection,song,selected.albumId);
+    List<SaavnSong> tracks=fromFavorites||recent?Collections.emptyList():albumTracks(connection,song,selected.albumId);
     handler.post(()->{
      if(closed||request!=generation||casting&&!CastPlayback.selectionCurrent(castRequest))return;
      setLoadingMusic(false);
@@ -318,7 +262,7 @@ public final class MusicActivity extends AppCompatActivity {
   }catch(java.io.IOException unavailable){/* The selected track can still play on its own. */}
   return Collections.singletonList(song);
  }
- private void openPlayingArtist(String uri,String displayedName){
+ private void openPlayingArtist(String uri){
   if(!SaavnMusic.is(uri))return;
   String id=SaavnMusic.id(uri);
   SaavnSong cached=SaavnMusic.peek(id);
@@ -332,34 +276,29 @@ public final class MusicActivity extends AppCompatActivity {
    handler.post(()->{
     if(closed||request!=generation)return;
     setLoadingMusic(false);
-    if(resolved!=null&&!resolved.artistForBrowse().isEmpty())showArtist(resolved);
-    else if(displayedName!=null&&!displayedName.isEmpty())findArtist(displayedName);
+    if(resolved!=null)showArtist(resolved);
     else setStatus(getString(R.string.music_artist_unavailable));
    });
   });
  }
  private void showArtist(SaavnSong song){
-  String name=song.artistForBrowse();
+  String name=song.primaryArtist.isEmpty()?song.artist:song.primaryArtist;
   if(name.isEmpty()){setStatus(getString(R.string.music_artist_unavailable));return;}
-  OpenSpotSaavnApi.Entity artist=OpenSpotSaavnApi.artistProfile(song);
-  if(artist!=null){
-   openCollection(artist,false);
+  if(OpenSpotSaavnApi.owns(song.id)&&song.artistId.matches("[A-Za-z0-9_-]{1,100}")){
+   openCollection(new OpenSpotSaavnApi.Entity(OpenSpotSaavnApi.ARTIST,song.artistId,name,"",""),false);
    return;
   }
-  findArtist(name);
- }
- private void findArtist(String name){
   artistToOpen=name;
   searchBox.setTextSilently(name);
   search(false);
  }
- private void openExactArtist(boolean hasMore){
-  if(artistToOpen.isEmpty()||hasMore)return;
+ private void openExactArtist(){
+  if(artistToOpen.isEmpty())return;
   String name=artistToOpen;
   artistToOpen="";
   OpenSpotSaavnApi.Entity match=null;
   for(OpenSpotSaavnApi.Entity entity:entities){
-   if(!SearchQuery.exactArtist(entity.name,name))continue;
+   if(!name.equalsIgnoreCase(entity.name))continue;
    if(match!=null)return;
    match=entity;
   }
@@ -379,7 +318,7 @@ public final class MusicActivity extends AppCompatActivity {
   loadingMusic=pending;
  }
  private List<LocalMedia> searchSourceFiles(String text){
-  if(favorites||selectedEntity!=null||searchType==OpenSpotSaavnApi.ARTIST||!SearchQuery.ready(text))return Collections.emptyList();
+  if(favorites||selectedEntity!=null||!SearchQuery.ready(text))return Collections.emptyList();
   List<LocalMedia> roots=new ArrayList<>(library.mediaSources.getOrDefault("Musik",Collections.emptyList()));
   roots.removeIf(entry->PcloudDocument.is(entry.uri)&&!LocalMediaPage.cloudAvailable(library.pcloud,entry));
   return fileSearch.search(text,roots,library.pcloud,entry->!entry.folder&&entry.audio(),
@@ -519,7 +458,7 @@ public final class MusicActivity extends AppCompatActivity {
     if(selectedEntity==null&&text.isEmpty()){
      visibleTracks.addAll(recentSongs());
      if(!entityResults&&!visibleTracks.isEmpty())recentHeading.setVisibility(View.VISIBLE);
-    }else if(!entityResults&&!SearchQuery.partial(text)){
+    }else if(!SearchQuery.partial(text)){
      for(SaavnSong song:tracks)
       if(SearchQuery.exact(text)?SearchQuery.matches(song.title,text):selectedEntity==null
        ||SearchQuery.matches(song.title,song.title+" "+song.artist+" "+song.album,text))visibleTracks.add(song);
@@ -527,20 +466,12 @@ public final class MusicActivity extends AppCompatActivity {
    }
    super.notifyDataSetChanged();
   }
-  public int getCount(){return favorites?visibleFavorites.size():fileMatches.size()+onlineCount();}
-  private int onlineCount(){return entityResults?entities.size():visibleTracks.size();}
+  public int getCount(){return favorites?visibleFavorites.size():fileMatches.size()+(entityResults?entities.size():visibleTracks.size());}
   public Object getItem(int position){
    if(favorites)return visibleFavorites.get(position);
-   int paired=Math.min(fileMatches.size(),onlineCount());
-   if(position<2*paired){
-    int index=position/2;
-    return position%2==0?fileMatches.get(index):onlineItem(index);
-   }
-   if(fileMatches.size()>paired)return fileMatches.get(position-paired);
-   return onlineItem(position-paired);
-  }
-  private Object onlineItem(int position){
-   return entityResults?entities.get(position):visibleTracks.get(position);
+   if(position<fileMatches.size())return fileMatches.get(position);
+   int online=position-fileMatches.size();
+   return entityResults?entities.get(online):visibleTracks.get(online);
   }
   public long getItemId(int position){return position;}
   public View getView(int position,View recycled,ViewGroup parent){

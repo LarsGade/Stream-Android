@@ -86,7 +86,8 @@ final class RecentPlayback {
  }
 
  private static String songText(String value){
-  return SearchQuery.normalizeName(value);
+  return java.text.Normalizer.normalize(value,java.text.Normalizer.Form.NFC)
+   .trim().replaceAll("(?U)\\s+"," ").toLowerCase(java.util.Locale.ROOT);
  }
 
  static synchronized List<RadioStation> readRadio(Context context){
