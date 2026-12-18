@@ -6,6 +6,7 @@ import okhttp3.*;
 import okhttp3.mockwebserver.*;
 import org.json.*;
 import java.io.*;
+import java.util.List;
 import java.nio.charset.StandardCharsets;
 import javax.crypto.Cipher;
 import javax.crypto.spec.SecretKeySpec;
@@ -55,6 +56,18 @@ public class OpenSpotSaavnApiTest {
  }
  @Test public void endpointCannotIncludeCredentials(){try{OpenSpotSaavnApi.endpoint("https://user:secret@example.com/api.php");fail();}catch(IllegalArgumentException expected){assertTrue(expected.getMessage().contains("uden login"));}}
  private HttpUrl proxiedUrl()throws Exception{RecordedRequest request=server.takeRequest();assertEquals("POST",request.getMethod());return HttpUrl.get(new JSONObject(request.getBody().readUtf8()).getString("url"));}
+ @Test public void artistRankingPutsAnExactNameFirstEvenAfterLoadingMore(){
+  List<OpenSpotSaavnApi.Entity> artists=new java.util.ArrayList<>(List.of(
+   new OpenSpotSaavnApi.Entity(1,"collab","Kandis & Git Persson","","",true),
+   new OpenSpotSaavnApi.Entity(1,"partial","DJ Kandisky","","",true),
+   new OpenSpotSaavnApi.Entity(1,"guest","Git Persson med Kandis","","",true)));
+  artists.sort(SearchQuery.artistOrder("kandis"));
+  assertEquals(List.of("collab","guest","partial"),artists.stream().map(artist->artist.id).collect(java.util.stream.Collectors.toList()));
+
+  artists.add(new OpenSpotSaavnApi.Entity(1,"exact","Kandis","",""));
+  artists.sort(SearchQuery.artistOrder("KANDIS"));
+  assertEquals(List.of("exact","collab","guest","partial"),artists.stream().map(artist->artist.id).collect(java.util.stream.Collectors.toList()));
+ }
  @Test public void artistSearchUsesArtistEndpointAndReturnsProfiles()throws Exception{
   proxy(new JSONObject().put("response",new JSONObject().put("artists",new JSONArray().put(new JSONObject().put("id","42").put("name","Artist &amp; Band").put("image","https://example.com/150x150.jpg"))).put("total",25)));
   OpenSpotSaavnApi.EntityPage result=api().searchEntities("Artist",0,OpenSpotSaavnApi.ARTIST);assertEquals("search.getArtistResults",proxiedUrl().queryParameter("__call"));assertEquals(1,result.items.size());assertEquals("42",result.items.get(0).id);assertEquals("Artist & Band",result.items.get(0).name);assertEquals(OpenSpotSaavnApi.ARTIST,result.items.get(0).type);assertTrue(result.hasMore);

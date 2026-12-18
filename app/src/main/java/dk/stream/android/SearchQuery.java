@@ -27,6 +27,28 @@ final class SearchQuery {
    :searchable.toLowerCase(java.util.Locale.ROOT).contains(query.toLowerCase(java.util.Locale.ROOT));
  }
 
+ static java.util.Comparator<OpenSpotSaavnApi.Entity> artistOrder(String query){
+  String search=normalizeName(term(query));
+  return java.util.Comparator.<OpenSpotSaavnApi.Entity>comparingInt(artist->nameRank(normalizeName(artist.name),search))
+   .thenComparing(artist->!artist.danishArtist);
+ }
+
+ private static String normalizeName(String name){
+  return java.text.Normalizer.normalize(name,java.text.Normalizer.Form.NFC)
+   .toLowerCase(java.util.Locale.ROOT).trim().replaceAll("(?U)\\s+"," ");
+ }
+
+ private static int nameRank(String name,String search){
+  if(name.equals(search))return 0;
+  if(search.isEmpty())return 4;
+  for(int index=name.indexOf(search);index>=0;index=name.indexOf(search,index+1)){
+   int end=index+search.length();
+   if((index==0||!Character.isLetterOrDigit(name.codePointBefore(index)))
+     &&(end==name.length()||!Character.isLetterOrDigit(name.codePointAt(end))))return index==0?1:2;
+  }
+  return name.contains(search)?3:4;
+ }
+
  static boolean partial(String trimmed){
   return !trimmed.isEmpty()&&!ready(trimmed);
  }
