@@ -90,10 +90,15 @@ final class OpenSpotSaavnApi {
  }
 
  private static boolean hasExactArtist(Collection<Entity> matches,String query){
-  return matches.stream().anyMatch(artist->SearchQuery.artistRank(artist.name,query)<2);
+  return matches.stream().anyMatch(artist->SearchQuery.exactArtist(artist.name,query));
  }
  private static void addArtists(Map<String,Entity> matches,List<Entity> found,String query){
-  for(Entity artist:found)if(SearchQuery.artistMatches(artist.name,query))matches.putIfAbsent(artist.id,artist);
+  for(Entity artist:found){
+   if(!SearchQuery.artistMatches(artist.name,query))continue;
+   Entity existing=matches.get(artist.id);
+   if(existing==null||SearchQuery.artistRank(artist.name,query)<SearchQuery.artistRank(existing.name,query))
+    matches.put(artist.id,artist);
+  }
  }
  private List<Entity> artistsInSongs(String query)throws IOException{
   JSONObject response=songSearchResponse(query,0);
@@ -102,18 +107,46 @@ final class OpenSpotSaavnApi {
   for(int index=0;index<songs.length();index++){
    JSONObject song=songs.optJSONObject(index);
    if(song==null)continue;
-   JSONArray credits=primaryArtists(song);
-   if(credits==null)continue;
-   for(int credit=0;credit<credits.length();credit++){
-    JSONObject artist=credits.optJSONObject(credit);
-    if(artist==null)continue;
-    String id=artist.optString("id",artist.optString("artistId",""));
-    String name=SaavnSong.text(artist.optString("name",""));
-    if(!id.matches("[A-Za-z0-9_-]{1,100}")||name.isEmpty())continue;
-    artists.add(new Entity(ARTIST,id,name,"Kunstner",image(artist.optString("image","")),DanishMusic.artist(artist,name)));
+   addArtistCredits(artists,primaryArtists(song));
+   JSONObject more=song.optJSONObject("more_info");
+   JSONObject map=more==null?null:more.optJSONObject("artistMap");
+   if(map!=null){
+    addArtistCredits(artists,map.optJSONArray("featured_artists"));
+    addArtistCredits(artists,map.optJSONArray("artists"));
    }
+   JSONObject credits=song.optJSONObject("artists");
+   if(credits!=null){
+    addArtistCredits(artists,credits.optJSONArray("featured"));
+    addArtistCredits(artists,credits.optJSONArray("all"));
+   }
+   addFlatArtistCredits(artists,song);
+   if(more!=null)addFlatArtistCredits(artists,more);
   }
   return artists;
+ }
+
+ private static void addArtistCredits(List<Entity> artists,JSONArray credits){
+  if(credits==null)return;
+  for(int index=0;index<credits.length();index++){
+   JSONObject artist=credits.optJSONObject(index);
+   if(artist==null)continue;
+   String id=artist.optString("id",artist.optString("artistId",""));
+   String name=SaavnSong.text(artist.optString("name",""));
+   if(!id.matches("[A-Za-z0-9_-]{1,100}")||name.isEmpty())continue;
+   artists.add(new Entity(ARTIST,id,name,"Kunstner",image(artist.optString("image","")),DanishMusic.artist(artist,name)));
+  }
+ }
+
+ private static void addFlatArtistCredits(List<Entity> artists,JSONObject song){
+  String[] names=song.optString("primary_artists","").split(",",-1);
+  String[] ids=song.optString("primary_artists_id","").split(",",-1);
+  if(names.length!=ids.length)return;
+  for(int index=0;index<ids.length;index++){
+   String id=ids[index].trim();
+   String name=SaavnSong.text(names[index]).trim();
+   if(!id.matches("[A-Za-z0-9_-]{1,100}")||name.isEmpty())continue;
+   artists.add(new Entity(ARTIST,id,name,"Kunstner","",DanishMusic.known(name)));
+  }
  }
 
  EntityPage searchEntities(String query,int page,int type)throws IOException{

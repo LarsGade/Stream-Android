@@ -188,7 +188,7 @@ public final class MusicActivity extends AppCompatActivity {
   worker.execute(()->{if(closed||request!=generation)return;try{
    if(type==OpenSpotSaavnApi.SONG){OpenSpotSaavnApi.Page response=connection.searchMusic(SearchQuery.term(text),requestedPage);SaavnMusic.remember(this,response.songs);handler.post(()->{if(closed||request!=generation)return;
    mergeSongs(response.songs,requestedPage);page=requestedPage;setLoadingMusic(false);setStatus(response.summary(tracks.size()));more.setVisibility(response.hasMore?View.VISIBLE:View.GONE);});}
-   else{OpenSpotSaavnApi.EntityPage response=type==OpenSpotSaavnApi.ARTIST?connection.searchArtists(text,requestedPage):connection.searchEntities(SearchQuery.term(text),requestedPage,type);handler.post(()->{if(closed||request!=generation)return;if(requestedPage==0)entities.clear();Set<String> seen=new HashSet<>();for(OpenSpotSaavnApi.Entity entity:entities)seen.add(entity.id);for(OpenSpotSaavnApi.Entity entity:response.items)if((type==OpenSpotSaavnApi.ARTIST||!SearchQuery.exact(text)||SearchQuery.matches(entity.name,text))&&seen.add(entity.id))entities.add(entity);if(type==OpenSpotSaavnApi.ARTIST)entities.sort(SearchQuery.artistOrder(text));page=requestedPage;setLoadingMusic(false);adapter.notifyDataSetChanged();setStatus(entities.size()+" "+(type==OpenSpotSaavnApi.ARTIST?"kunstnere":"album"));more.setVisibility(response.hasMore?View.VISIBLE:View.GONE);openExactArtist();});}
+   else{OpenSpotSaavnApi.EntityPage response=type==OpenSpotSaavnApi.ARTIST?connection.searchArtists(text,requestedPage):connection.searchEntities(SearchQuery.term(text),requestedPage,type);handler.post(()->{if(closed||request!=generation)return;if(requestedPage==0)entities.clear();Set<String> seen=new HashSet<>();for(OpenSpotSaavnApi.Entity entity:entities)seen.add(entity.id);for(OpenSpotSaavnApi.Entity entity:response.items)if((type==OpenSpotSaavnApi.ARTIST||!SearchQuery.exact(text)||SearchQuery.matches(entity.name,text))&&seen.add(entity.id))entities.add(entity);if(type==OpenSpotSaavnApi.ARTIST){if(entities.stream().anyMatch(artist->SearchQuery.exactArtist(artist.name,text)))entities.removeIf(artist->!SearchQuery.exactArtist(artist.name,text));entities.sort(SearchQuery.artistOrder(text));}page=requestedPage;setLoadingMusic(false);adapter.notifyDataSetChanged();setStatus(entities.size()+" "+(type==OpenSpotSaavnApi.ARTIST?"kunstnere":"album"));more.setVisibility(response.hasMore?View.VISIBLE:View.GONE);openExactArtist();});}
   }catch(Exception failure){showFailure(request,failure);}});
  }
  private void openCollection(OpenSpotSaavnApi.Entity entity,boolean append){
@@ -321,7 +321,9 @@ public final class MusicActivity extends AppCompatActivity {
   if(favorites||selectedEntity!=null||!SearchQuery.ready(text))return Collections.emptyList();
   List<LocalMedia> roots=new ArrayList<>(library.mediaSources.getOrDefault("Musik",Collections.emptyList()));
   roots.removeIf(entry->PcloudDocument.is(entry.uri)&&!LocalMediaPage.cloudAvailable(library.pcloud,entry));
-  return fileSearch.search(text,roots,library.pcloud,entry->!entry.folder&&entry.audio(),
+  boolean byArtist=searchType==OpenSpotSaavnApi.ARTIST;
+  return fileSearch.search(byArtist?"":text,roots,library.pcloud,entry->!entry.folder&&entry.audio()
+   &&(!byArtist||SearchQuery.fileArtistMatches(entry.displayFileName(),text)),
    Comparator.comparing((LocalMedia entry)->PcloudDocument.is(entry.uri)).thenComparing(NaturalNameOrder.MEDIA),
    Integer.MAX_VALUE);
  }

@@ -78,11 +78,32 @@ public class OpenSpotSaavnApiTest {
   proxy(new JSONObject().put("songs",new JSONArray().put(new JSONObject().put("artists",credits))));
 
   var result=api().searchArtists("l.o.c.",0);
-  assertEquals(List.of("correct","partial"),result.items.stream()
+  assertEquals(List.of("correct"),result.items.stream()
    .map(artist->artist.id).collect(java.util.stream.Collectors.toList()));
   assertEquals("l.o.c.",proxiedUrl().queryParameter("q"));
   assertEquals("loc",proxiedUrl().queryParameter("q"));
   assertEquals("search.getResults",proxiedUrl().queryParameter("__call"));
+ }
+ @Test public void artistSearchFindsFlatSongCreditsAndRejectsOtherNames()throws Exception{
+  var artists=new JSONArray();
+  for(String name:List.of("Star Boy L.O.C.","Star Boy LOC","Nguyen Dinh Loc","Lochan Saksena"))
+   artists.put(new JSONObject().put("id","artist"+artists.length()).put("name",name));
+  proxy(new JSONObject().put("artists",artists));
+  proxy(new JSONObject().put("artists",artists));
+  proxy(new JSONObject().put("results",new JSONArray().put(new JSONObject()
+   .put("primary_artists","L.O.C., Another Artist").put("primary_artists_id","real, other"))));
+
+  var result=api().searchArtists("l.o.c.",0);
+  assertEquals(1,result.items.size());
+  assertEquals("real",result.items.get(0).id);
+  assertEquals("L.O.C.",result.items.get(0).name);
+ }
+
+ @Test public void fileArtistSearchLooksAtTheArtistPartOfTheFilename(){
+  assertTrue(SearchQuery.fileArtistMatches("L.O.C. - Nyt fra vestfronten","l.o.c."));
+  assertTrue(SearchQuery.fileArtistMatches("Kandis - En sang","KANDIS"));
+  assertFalse(SearchQuery.fileArtistMatches("Star Boy LOC - En sang","l.o.c."));
+  assertFalse(SearchQuery.fileArtistMatches("Another Artist - L.O.C.","l.o.c."));
  }
  @Test public void artistSearchUsesArtistEndpointAndReturnsProfiles()throws Exception{
   proxy(new JSONObject().put("response",new JSONObject().put("artists",new JSONArray().put(new JSONObject().put("id","42").put("name","Artist &amp; Band").put("image","https://example.com/150x150.jpg"))).put("total",25)));
