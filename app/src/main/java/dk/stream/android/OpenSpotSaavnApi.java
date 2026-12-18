@@ -61,10 +61,10 @@ final class OpenSpotSaavnApi {
   Entity(int type,String id,String name,String detail,String image,boolean danishArtist){this.danishArtist=danishArtist;this.type=type;this.id=id;this.name=name;this.detail=detail;this.image=image;}
  }
  static final class EntityPage {
-  final List<Entity> items;final List<SaavnSong> creditedSongs;final boolean hasMore;
-  EntityPage(List<Entity> items,boolean more){this(items,Collections.emptyList(),more);}
-  EntityPage(List<Entity> items,List<SaavnSong> creditedSongs,boolean more){
-   this.items=items;this.creditedSongs=creditedSongs;this.hasMore=more;
+  final List<Entity> items;final List<SaavnSong> creditedSongs;final boolean hasMore;final int lastPage;
+  EntityPage(List<Entity> items,boolean more){this(items,Collections.emptyList(),more,0);}
+  EntityPage(List<Entity> items,List<SaavnSong> creditedSongs,boolean more,int lastPage){
+   this.items=items;this.creditedSongs=creditedSongs;this.hasMore=more;this.lastPage=lastPage;
   }
  }
  EntityPage searchArtists(String query,int page)throws IOException{
@@ -80,6 +80,19 @@ final class OpenSpotSaavnApi {
   Map<String,Entity> matches=new LinkedHashMap<>();
   Map<String,SaavnSong> creditedSongs=new LinkedHashMap<>();
   addArtists(matches,results.items,query);
+  int lastPage=page;
+  // Provider pagination counts loose matches, even when the display filter rejects the whole page.
+  while(results.hasMore&&matches.isEmpty()&&lastPage-page<4&&lastPage<Integer.MAX_VALUE-1){
+   try{
+    EntityPage next=searchEntities(original,lastPage+1,ARTIST);
+    lastPage++;
+    results=next;
+    addArtists(matches,results.items,query);
+   }catch(IOException unavailable){
+    if(cancelled)throw unavailable;
+    break;
+   }
+  }
   if(page==0&&!hasExactArtist(matches.values(),query)){
    String alternative=original.replace(".","").trim();
    if(!alternative.isEmpty()&&!alternative.equals(original)){
@@ -107,7 +120,7 @@ final class OpenSpotSaavnApi {
   if(profileFailure!=null&&matches.isEmpty()&&creditedSongs.isEmpty())throw profileFailure;
   List<Entity> sorted=new ArrayList<>(matches.values());
   sorted.sort(SearchQuery.artistOrder(query));
-  return new EntityPage(sorted,hasExactArtist(sorted,query)?Collections.emptyList():new ArrayList<>(creditedSongs.values()),results.hasMore);
+  return new EntityPage(sorted,hasExactArtist(sorted,query)?Collections.emptyList():new ArrayList<>(creditedSongs.values()),results.hasMore,lastPage);
  }
 
  private static boolean hasExactArtist(Collection<Entity> matches,String query){

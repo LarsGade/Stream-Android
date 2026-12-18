@@ -140,6 +140,20 @@ public class OpenSpotSaavnApiTest {
   assertEquals(1,result.creditedSongs.size());
   assertEquals("jiosaavn_right",result.creditedSongs.get(0).id);
  }
+ @Test public void artistSearchSkipsInternetPagesWithOnlyLooseMatches()throws Exception{
+  var loose=new JSONObject().put("id","wrong").put("name","Star Boy L.O.C.");
+  proxy(new JSONObject().put("artists",new JSONArray().put(loose)).put("total",42));
+  proxy(new JSONObject().put("artists",new JSONArray().put(loose)).put("total",42));
+  proxy(new JSONObject().put("artists",new JSONArray().put(new JSONObject()
+   .put("id","right").put("name","L.O.C."))).put("total",42));
+
+  var result=api().searchArtists("l.o.c.",0);
+  assertEquals(List.of("right"),result.items.stream().map(artist->artist.id)
+   .collect(java.util.stream.Collectors.toList()));
+  assertEquals(2,result.lastPage);
+  assertFalse(result.hasMore);
+  for(int page=1;page<=3;page++)assertEquals(String.valueOf(page),proxiedUrl().queryParameter("p"));
+ }
  @Test public void fileArtistSearchLooksAtTheArtistPartOfTheFilename(){
   assertTrue(SearchQuery.fileArtistMatches("L.O.C. - Nyt fra vestfronten","l.o.c."));
   assertTrue(SearchQuery.fileArtistMatches("Kandis - En sang","KANDIS"));
