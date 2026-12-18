@@ -99,6 +99,33 @@ public class OpenSpotSaavnApiTest {
   assertEquals("L.O.C.",result.items.get(0).name);
  }
 
+ @Test public void artistSearchCanUseTheCatalogAutocomplete()throws Exception{
+  for(int index=0;index<2;index++)proxy(new JSONObject().put("artists",new JSONArray()));
+  for(int index=0;index<2;index++)proxy(new JSONObject().put("songs",new JSONArray()));
+  proxy(new JSONObject().put("artists",new JSONObject().put("data",new JSONArray()
+   .put(new JSONObject().put("id","profile").put("title","L.O.C.")))));
+
+  var result=api().searchArtists("l.o.c.",0);
+  assertEquals(1,result.items.size());
+  assertEquals("profile",result.items.get(0).id);
+  for(int index=0;index<4;index++)proxiedUrl();
+  assertEquals("autocomplete.get",proxiedUrl().queryParameter("__call"));
+ }
+
+ @Test public void artistSearchChecksARecordingWhenInitialsAreMissingFromTheIndex()throws Exception{
+  for(int index=0;index<2;index++)proxy(new JSONObject().put("artists",new JSONArray()));
+  for(int index=0;index<2;index++)proxy(new JSONObject().put("songs",new JSONArray()));
+  proxy(new JSONObject().put("artists",new JSONObject().put("data",new JSONArray())));
+  proxy(new JSONObject().put("results",new JSONArray().put(new JSONObject()
+   .put("primary_artists","L.O.C.").put("primary_artists_id","real"))));
+
+  var result=api().searchArtists("l.o.c.",0);
+  assertEquals(1,result.items.size());
+  assertEquals("real",result.items.get(0).id);
+  for(int index=0;index<5;index++)proxiedUrl();
+  assertEquals("Nyt fra vestfronten",proxiedUrl().queryParameter("q"));
+ }
+
  @Test public void fileArtistSearchLooksAtTheArtistPartOfTheFilename(){
   assertTrue(SearchQuery.fileArtistMatches("L.O.C. - Nyt fra vestfronten","l.o.c."));
   assertTrue(SearchQuery.fileArtistMatches("Kandis - En sang","KANDIS"));

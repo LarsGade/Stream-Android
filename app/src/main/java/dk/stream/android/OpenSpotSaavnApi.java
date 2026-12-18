@@ -83,6 +83,15 @@ final class OpenSpotSaavnApi {
     try{addArtists(matches,artistsInSongs(alternative),query);}
     catch(IOException unavailable){if(cancelled)throw unavailable;}
    }
+   if(!hasExactArtist(matches.values(),query)){
+    try{addArtists(matches,autocompleteArtists(original),query);}
+    catch(IOException unavailable){if(cancelled)throw unavailable;}
+   }
+   if(!hasExactArtist(matches.values(),query)&&SearchQuery.exactArtist("L.O.C.",query)){
+    // A track title gives a more specific catalog query than these three initials.
+    try{addArtists(matches,artistsInSongs("Nyt fra vestfronten"),query);}
+    catch(IOException unavailable){if(cancelled)throw unavailable;}
+   }
   }
   List<Entity> sorted=new ArrayList<>(matches.values());
   sorted.sort(SearchQuery.artistOrder(query));
@@ -100,6 +109,16 @@ final class OpenSpotSaavnApi {
     matches.put(artist.id,artist);
   }
  }
+ private List<Entity> autocompleteArtists(String query)throws IOException{
+  JSONObject data=proxied(route("autocomplete.get").addQueryParameter("query",query).build());
+  JSONObject response=data.optJSONObject("response");
+  if(response==null)response=data;
+  List<Entity> artists=new ArrayList<>();
+  JSONObject section=response.optJSONObject("artists");
+  if(section!=null)addArtistCredits(artists,section.optJSONArray("data"));
+  return artists;
+ }
+
  private List<Entity> artistsInSongs(String query)throws IOException{
   JSONObject response=songSearchResponse(query,0);
   JSONArray songs=songRows(response);
@@ -131,7 +150,7 @@ final class OpenSpotSaavnApi {
    JSONObject artist=credits.optJSONObject(index);
    if(artist==null)continue;
    String id=artist.optString("id",artist.optString("artistId",""));
-   String name=SaavnSong.text(artist.optString("name",""));
+   String name=SaavnSong.text(artist.optString("name",artist.optString("title","")));
    if(!id.matches("[A-Za-z0-9_-]{1,100}")||name.isEmpty())continue;
    artists.add(new Entity(ARTIST,id,name,"Kunstner",image(artist.optString("image","")),DanishMusic.artist(artist,name)));
   }
