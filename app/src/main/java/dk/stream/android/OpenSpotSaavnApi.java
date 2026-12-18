@@ -60,11 +60,16 @@ final class OpenSpotSaavnApi {
   Entity(int type,String id,String name,String detail,String image){this(type,id,name,detail,image,false);}
   Entity(int type,String id,String name,String detail,String image,boolean danishArtist){this.danishArtist=danishArtist;this.type=type;this.id=id;this.name=name;this.detail=detail;this.image=image;}
  }
+ static Entity artistProfile(SaavnSong song){
+  String name=song.artistForBrowse();
+  if(!owns(song.id)||!song.artistId.matches("[A-Za-z0-9_-]{1,100}")||name.isEmpty())return null;
+  return new Entity(ARTIST,song.artistId,name,"Kunstner","",song.danishArtist);
+ }
  static final class EntityPage {
-  final List<Entity> items;final List<SaavnSong> creditedSongs;final boolean hasMore;final int lastPage;
-  EntityPage(List<Entity> items,boolean more){this(items,Collections.emptyList(),more,0);}
-  EntityPage(List<Entity> items,List<SaavnSong> creditedSongs,boolean more,int lastPage){
-   this.items=items;this.creditedSongs=creditedSongs;this.hasMore=more;this.lastPage=lastPage;
+  final List<Entity> items;final boolean hasMore;final int lastPage;
+  EntityPage(List<Entity> items,boolean more){this(items,more,0);}
+  EntityPage(List<Entity> items,boolean more,int lastPage){
+   this.items=items;this.hasMore=more;this.lastPage=lastPage;
   }
  }
  EntityPage searchArtists(String query,int page)throws IOException{
@@ -78,7 +83,6 @@ final class OpenSpotSaavnApi {
    results=new EntityPage(Collections.emptyList(),false);
   }
   Map<String,Entity> matches=new LinkedHashMap<>();
-  Map<String,SaavnSong> creditedSongs=new LinkedHashMap<>();
   addArtists(matches,results.items,query);
   int lastPage=page;
   // Provider pagination counts loose matches, even when the display filter rejects the whole page.
@@ -100,11 +104,11 @@ final class OpenSpotSaavnApi {
     catch(IOException unavailable){if(cancelled)throw unavailable;}
    }
    if(!hasExactArtist(matches.values(),query)){
-    try{findSongCredits(original,query,matches,creditedSongs);}
+    try{findSongCredits(original,query,matches);}
     catch(IOException unavailable){if(cancelled)throw unavailable;}
    }
    if(!hasExactArtist(matches.values(),query)&&!alternative.isEmpty()&&!alternative.equals(original)){
-    try{findSongCredits(alternative,query,matches,creditedSongs);}
+    try{findSongCredits(alternative,query,matches);}
     catch(IOException unavailable){if(cancelled)throw unavailable;}
    }
    if(!hasExactArtist(matches.values(),query)){
@@ -113,14 +117,14 @@ final class OpenSpotSaavnApi {
    }
    if(!hasExactArtist(matches.values(),query)&&SearchQuery.exactArtist("L.O.C.",query)){
     // A track title gives a more specific catalog query than these three initials.
-    try{findSongCredits("Momentet",query,matches,creditedSongs);}
+    try{findSongCredits("Momentet",query,matches);}
     catch(IOException unavailable){if(cancelled)throw unavailable;}
    }
   }
-  if(profileFailure!=null&&matches.isEmpty()&&creditedSongs.isEmpty())throw profileFailure;
+  if(profileFailure!=null&&matches.isEmpty())throw profileFailure;
   List<Entity> sorted=new ArrayList<>(matches.values());
   sorted.sort(SearchQuery.artistOrder(query));
-  return new EntityPage(sorted,hasExactArtist(sorted,query)?Collections.emptyList():new ArrayList<>(creditedSongs.values()),results.hasMore,lastPage);
+  return new EntityPage(sorted,results.hasMore,lastPage);
  }
 
  private static boolean hasExactArtist(Collection<Entity> matches,String query){
@@ -144,8 +148,7 @@ final class OpenSpotSaavnApi {
   return artists;
  }
 
- private void findSongCredits(String term,String query,Map<String,Entity> matches,
-  Map<String,SaavnSong> creditedSongs)throws IOException{
+ private void findSongCredits(String term,String query,Map<String,Entity> matches)throws IOException{
   JSONObject response=songSearchResponse(term,0);
   JSONArray songs=songRows(response);
   for(int index=0;index<songs.length();index++){
@@ -167,11 +170,7 @@ final class OpenSpotSaavnApi {
    addFlatArtistCredits(artists,song);
    if(more!=null)addFlatArtistCredits(artists,more);
    addArtists(matches,artists,query);
-   try{
-    SaavnSong track=parse(song,false);
-    boolean exactCredit=artists.stream().anyMatch(artist->SearchQuery.exactArtist(artist.name,query));
-    if(exactCredit||track.creditsArtist(query))creditedSongs.putIfAbsent(track.id,track);
-   }catch(JSONException invalid){/* A credit can still identify a real profile without a playable song. */}
+
   }
  }
 

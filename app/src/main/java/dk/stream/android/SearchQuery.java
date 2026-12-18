@@ -51,11 +51,6 @@ final class SearchQuery {
   return artistRank(name,query)<2;
  }
 
- static boolean fileArtistMatches(String filename,String query){
-  int separator=filename.indexOf(" - ");
-  return separator>0&&exactArtist(filename.substring(0,separator),query);
- }
-
  private static boolean initials(String query){
   return normalizeName(query).matches("(?:\\p{L}\\.)+\\p{L}\\.?");
  }

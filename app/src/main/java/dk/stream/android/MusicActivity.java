@@ -196,9 +196,12 @@ public final class MusicActivity extends AppCompatActivity {
    tracks.clear();
    entities.clear();
    if(type==OpenSpotSaavnApi.ARTIST){
-    for(SaavnSong known:SaavnMusic.cached(this))
-     if(known.creditsArtist(text))tracks.add(known);
-    tracks.sort(Comparator.comparing(song->song.title,String.CASE_INSENSITIVE_ORDER));
+    Set<String> seen=new HashSet<>();
+    for(SaavnSong known:SaavnMusic.cached(this)){
+     OpenSpotSaavnApi.Entity artist=OpenSpotSaavnApi.artistProfile(known);
+     if(artist!=null&&SearchQuery.exactArtist(artist.name,text)&&seen.add(artist.id))entities.add(artist);
+    }
+    entities.sort(SearchQuery.artistOrder(text));
    }
    adapter.notifyDataSetChanged();
   }
@@ -208,7 +211,6 @@ public final class MusicActivity extends AppCompatActivity {
    else{
     OpenSpotSaavnApi.EntityPage response=type==OpenSpotSaavnApi.ARTIST
      ?connection.searchArtists(text,requestedPage):connection.searchEntities(SearchQuery.term(text),requestedPage,type);
-    SaavnMusic.remember(this,response.creditedSongs);
     handler.post(()->{
      if(closed||request!=generation)return;
      Set<String> seen=new HashSet<>();
@@ -220,15 +222,12 @@ public final class MusicActivity extends AppCompatActivity {
       if(entities.stream().anyMatch(artist->SearchQuery.exactArtist(artist.name,text))){
        entities.removeIf(artist->!SearchQuery.exactArtist(artist.name,text));
       }
-      Set<String> songIds=new HashSet<>();
-      for(SaavnSong song:tracks)songIds.add(song.id);
-      for(SaavnSong song:response.creditedSongs)if(songIds.add(song.id))tracks.add(song);
       entities.sort(SearchQuery.artistOrder(text));
      }
      page=type==OpenSpotSaavnApi.ARTIST?response.lastPage:requestedPage;
      setLoadingMusic(false);
      adapter.notifyDataSetChanged();
-     if(type==OpenSpotSaavnApi.ARTIST&&entities.isEmpty()&&tracks.isEmpty()){
+     if(type==OpenSpotSaavnApi.ARTIST&&entities.isEmpty()){
       showSearchStatus(response.hasMore?"Ingen match i de gennemgåede internetresultater."
        :"Ingen match fra internetkilden.");
      }else setStatus("");
@@ -342,8 +341,9 @@ public final class MusicActivity extends AppCompatActivity {
  private void showArtist(SaavnSong song){
   String name=song.artistForBrowse();
   if(name.isEmpty()){setStatus(getString(R.string.music_artist_unavailable));return;}
-  if(OpenSpotSaavnApi.owns(song.id)&&song.artistId.matches("[A-Za-z0-9_-]{1,100}")){
-   openCollection(new OpenSpotSaavnApi.Entity(OpenSpotSaavnApi.ARTIST,song.artistId,name,"",""),false);
+  OpenSpotSaavnApi.Entity artist=OpenSpotSaavnApi.artistProfile(song);
+  if(artist!=null){
+   openCollection(artist,false);
    return;
   }
   findArtist(name);
@@ -386,12 +386,10 @@ public final class MusicActivity extends AppCompatActivity {
   loadingMusic=pending;
  }
  private List<LocalMedia> searchSourceFiles(String text){
-  if(favorites||selectedEntity!=null||!SearchQuery.ready(text))return Collections.emptyList();
+  if(favorites||selectedEntity!=null||searchType==OpenSpotSaavnApi.ARTIST||!SearchQuery.ready(text))return Collections.emptyList();
   List<LocalMedia> roots=new ArrayList<>(library.mediaSources.getOrDefault("Musik",Collections.emptyList()));
   roots.removeIf(entry->PcloudDocument.is(entry.uri)&&!LocalMediaPage.cloudAvailable(library.pcloud,entry));
-  boolean byArtist=searchType==OpenSpotSaavnApi.ARTIST;
-  return fileSearch.search(byArtist?"":text,roots,library.pcloud,entry->!entry.folder&&entry.audio()
-   &&(!byArtist||SearchQuery.fileArtistMatches(entry.displayFileName(),text)),
+  return fileSearch.search(text,roots,library.pcloud,entry->!entry.folder&&entry.audio(),
    Comparator.comparing((LocalMedia entry)->PcloudDocument.is(entry.uri)).thenComparing(NaturalNameOrder.MEDIA),
    Integer.MAX_VALUE);
  }
@@ -528,16 +526,16 @@ public final class MusicActivity extends AppCompatActivity {
     if(selectedEntity==null&&text.isEmpty()){
      visibleTracks.addAll(recentSongs());
      if(!entityResults&&!visibleTracks.isEmpty())recentHeading.setVisibility(View.VISIBLE);
-    }else if(!SearchQuery.partial(text)){
+    }else if(!entityResults&&!SearchQuery.partial(text)){
      for(SaavnSong song:tracks)
-      if(entityResults||(SearchQuery.exact(text)?SearchQuery.matches(song.title,text):selectedEntity==null
-       ||SearchQuery.matches(song.title,song.title+" "+song.artist+" "+song.album,text)))visibleTracks.add(song);
+      if(SearchQuery.exact(text)?SearchQuery.matches(song.title,text):selectedEntity==null
+       ||SearchQuery.matches(song.title,song.title+" "+song.artist+" "+song.album,text))visibleTracks.add(song);
     }
    }
    super.notifyDataSetChanged();
   }
   public int getCount(){return favorites?visibleFavorites.size():fileMatches.size()+onlineCount();}
-  private int onlineCount(){return (entityResults?entities.size():0)+visibleTracks.size();}
+  private int onlineCount(){return entityResults?entities.size():visibleTracks.size();}
   public Object getItem(int position){
    if(favorites)return visibleFavorites.get(position);
    int paired=Math.min(fileMatches.size(),onlineCount());
@@ -549,8 +547,7 @@ public final class MusicActivity extends AppCompatActivity {
    return onlineItem(position-paired);
   }
   private Object onlineItem(int position){
-   if(!entityResults)return visibleTracks.get(position);
-   return position<entities.size()?entities.get(position):visibleTracks.get(position-entities.size());
+   return entityResults?entities.get(position):visibleTracks.get(position);
   }
   public long getItemId(int position){return position;}
   public View getView(int position,View recycled,ViewGroup parent){

@@ -126,7 +126,7 @@ public class OpenSpotSaavnApiTest {
   assertEquals("Momentet",proxiedUrl().queryParameter("q"));
  }
 
- @Test public void artistSearchReturnsCreditedInternetTracksWithoutAProfileId()throws Exception{
+ @Test public void artistSearchOmitsTracksWithoutAnArtistProfileId()throws Exception{
   for(int index=0;index<2;index++)proxy(new JSONObject().put("artists",new JSONArray()));
   for(int index=0;index<2;index++)proxy(new JSONObject().put("songs",new JSONArray()));
   proxy(new JSONObject().put("artists",new JSONObject().put("data",new JSONArray())));
@@ -137,8 +137,6 @@ public class OpenSpotSaavnApiTest {
 
   var result=api().searchArtists("l.o.c.",0);
   assertTrue(result.items.isEmpty());
-  assertEquals(1,result.creditedSongs.size());
-  assertEquals("jiosaavn_right",result.creditedSongs.get(0).id);
  }
  @Test public void artistSearchSkipsInternetPagesWithOnlyLooseMatches()throws Exception{
   var loose=new JSONObject().put("id","wrong").put("name","Star Boy L.O.C.");
@@ -154,19 +152,16 @@ public class OpenSpotSaavnApiTest {
   assertFalse(result.hasMore);
   for(int page=1;page<=3;page++)assertEquals(String.valueOf(page),proxiedUrl().queryParameter("p"));
  }
- @Test public void rememberedSongKeepsItsArtistCreditAfterReload()throws Exception{
-  var known=new SaavnSong("jiosaavn_right","Momentet (feat. U$O)","L.O.C.","","","",232);
+ @Test public void rememberedSongCanIdentifyAnArtistProfileAfterReload()throws Exception{
+  var known=new SaavnSong("jiosaavn_right","Momentet (feat. U$O)","L.O.C.","","","",232,
+   "",true,"artist42","L.O.C.");
   var restored=SaavnSong.parse(known.json());
 
-  assertTrue(restored.creditsArtist("l.o.c."));
-  assertFalse(restored.creditsArtist("U$O"));
-  assertFalse(restored.creditsArtist("Star Boy LOC"));
- }
- @Test public void fileArtistSearchLooksAtTheArtistPartOfTheFilename(){
-  assertTrue(SearchQuery.fileArtistMatches("L.O.C. - Nyt fra vestfronten","l.o.c."));
-  assertTrue(SearchQuery.fileArtistMatches("Kandis - En sang","KANDIS"));
-  assertFalse(SearchQuery.fileArtistMatches("Star Boy LOC - En sang","l.o.c."));
-  assertFalse(SearchQuery.fileArtistMatches("Another Artist - L.O.C.","l.o.c."));
+  var profile=OpenSpotSaavnApi.artistProfile(restored);
+  assertEquals(OpenSpotSaavnApi.ARTIST,profile.type);
+  assertEquals("artist42",profile.id);
+  assertEquals("L.O.C.",profile.name);
+  assertNull(OpenSpotSaavnApi.artistProfile(new SaavnSong("jiosaavn_no_profile","Track","L.O.C.","","","",232)));
  }
  @Test public void artistSearchUsesArtistEndpointAndReturnsProfiles()throws Exception{
   proxy(new JSONObject().put("response",new JSONObject().put("artists",new JSONArray().put(new JSONObject().put("id","42").put("name","Artist &amp; Band").put("image","https://example.com/150x150.jpg"))).put("total",25)));
