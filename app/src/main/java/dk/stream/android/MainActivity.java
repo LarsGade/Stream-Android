@@ -295,6 +295,10 @@ public final class MainActivity extends AppCompatActivity {
    @Override public boolean audioModeAvailable(){return selected!=null&&player!=null&&connectedCast()==null&&!TvRecordingService.active();}
    @Override public void playAudioOnly(){setVideoAudioOnly(true);}
    @Override public void openPlayingList(){MainActivity.this.openPlayingList();}
+   @Override public boolean openPodcastList(String expectedKey){
+    String key=expectedKey==null?PlaybackListOrigin.activeKey(MainActivity.this):expectedKey;
+    return PlaybackListOrigin.openPodcast(MainActivity.this,key);
+   }
    public FavoriteLists.Item downloadItem(){FavoriteLists.Item item=MediaDownloads.current(MainActivity.this);return item!=null?item:selected!=null&&selected.kind!=Playlist.Kind.TV?FavoriteLists.of(new Library.Entry("",selected)):null;}
    public boolean recordingAvailable(){return selected!=null&&selected.kind==Playlist.Kind.TV&&!selected.url.startsWith("content:");}
    public boolean recording(){return TvRecordingService.active();}

@@ -748,11 +748,6 @@ public final class DrPodcastsActivity extends AppCompatActivity {
    startActivity(ImageViewerActivity.intent(this, entry, queue));
    return;
   }
-  if (!entry.audio() && main != null && !main.isDestroyed()) {
-   main.playPodcastVideo(entry, queue);
-   finish();
-   return;
-  }
   List<LocalMedia> originFolders=new ArrayList<>(folders);
   if(originFolders.isEmpty()){
    if(archiveFolder!=null)originFolders.add(archiveFolder);
@@ -761,6 +756,11 @@ public final class DrPodcastsActivity extends AppCompatActivity {
   var origin=new PlaybackListOrigin.PodcastList(favorites,search.input.getText().toString(),originFolders);
   for(LocalMedia file:queue)PlaybackListOrigin.remember(file.uri,origin);
   PlaybackListOrigin.remember(entry.uri,origin);
+  if (!entry.audio() && main != null && !main.isDestroyed()) {
+   main.playPodcastVideo(entry, queue);
+   finish();
+   return;
+  }
   boolean cast = CastPlayback.connected(this);
   if (cast && android.os.Build.VERSION.SDK_INT >= 37
       && checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK") != android.content.pm.PackageManager.PERMISSION_GRANTED) {

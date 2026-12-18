@@ -27,6 +27,14 @@ final class PlaybackListOrigin {
  }
  static Location location(String key){return locations.get(key);}
 
+ static boolean openPodcast(Context context,String key){
+  if(key==null||key.isEmpty())return false;
+  Location origin=location(key);
+  boolean podcast=origin instanceof PodcastList
+   ||origin instanceof MainList page&&"Podcast".equals(page.page())||OnlinePodcast.episode(key);
+  return podcast&&open(context,key);
+ }
+
  static String activeKey(Context context){
   if(CastPlayback.hasMedia(context)){
    RadioStation radio=CastPlayback.radioStation(context);

@@ -24,7 +24,7 @@ public final class PlaybackPanel extends FrameLayout {
   default boolean audioModeAvailable(){return false;}
   default void playAudioOnly(){}
   void togglePlayback();void toggleFullscreen();void volumeFailed();
-  boolean playing();boolean fullscreen();CastSession castSession();default void openPlayingList(){}default FavoriteLists.Item downloadItem(){return null;}default boolean recordingAvailable(){return false;}default boolean recording(){return false;}default void toggleRecording(){}default boolean backupAvailable(){return false;}default void switchBackup(){}default boolean liveChannel(){return false;}default void goLive(){}default Object castCover(){return null;}default void chooseCast(){}default boolean pictureInPicture(){return false;}
+  boolean playing();boolean fullscreen();CastSession castSession();default void openPlayingList(){}default boolean openPodcastList(String expectedKey){return false;}default FavoriteLists.Item downloadItem(){return null;}default boolean recordingAvailable(){return false;}default boolean recording(){return false;}default void toggleRecording(){}default boolean backupAvailable(){return false;}default void switchBackup(){}default boolean liveChannel(){return false;}default void goLive(){}default Object castCover(){return null;}default void chooseCast(){}default boolean pictureInPicture(){return false;}
  }
  public final PlayerView video;
  private final CastingArtwork castingArtwork;
@@ -88,7 +88,7 @@ public final class PlaybackPanel extends FrameLayout {
   fullscreenCast.setVisibility(GONE);
   fullscreenCover=new ImageView(context);
   fullscreenCover.setScaleType(ImageView.ScaleType.FIT_CENTER);
-  fullscreenCover.setOnClickListener(view->toggleControls());
+  fullscreenCover.setOnClickListener(view->{if(!actions.openPodcastList(expectedCastMedia))toggleControls();});
   fullscreenCover.setOnLongClickListener(view->{actions.openPlayingList();return true;});
   fullscreenCast.addView(fullscreenCover,new LinearLayout.LayoutParams(-1,0,1));
   fullscreenCastingStatus=new CastingStatus(context);
