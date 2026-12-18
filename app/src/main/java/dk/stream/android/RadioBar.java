@@ -293,10 +293,20 @@ public final class RadioBar extends SwipePlaybackBar {
   if(video!=null&&(showingVideo||casting&&!CastPlayback.audio(getContext())&&!CastPlayback.image(getContext())||parked!=null&&parked.video!=null))
    programme=video.programme(parked==null?null:parked.video);
   SaavnSong song=SaavnMusic.is(mediaKey)?SaavnMusic.peek(SaavnMusic.id(mediaKey)):null;
-  if(song!=null)programme=song.artist;
+  if(song!=null)programme=song.artistForBrowse();
   PlaybackBarTitle.update(name,podcast?PodcastTitles.bar(podcastFile,mediaKey,title):title);
   PlaybackBarTitle.update(programmeName,programme);
   programmeName.setVisibility(!podcast&&!programme.isEmpty()?VISIBLE:GONE);
+  boolean artistLink=song!=null&&!programme.isEmpty()&&!podcast;
+  if(artistLink){
+   String artistUri=mediaKey;
+   String artistName=programme;
+   programmeName.setOnClickListener(view->MusicActivity.openArtist(getContext(),artistUri,artistName));
+  }else{
+   programmeName.setOnClickListener(null);
+   programmeName.setClickable(false);
+  }
+  programmeName.setFocusable(artistLink);
 
   boolean picture=CastPlayback.image(getContext());
   toggle.setImageResource(picture?R.drawable.ic_image:running?R.drawable.ic_primary_pause:R.drawable.ic_primary_play);
