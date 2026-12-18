@@ -177,12 +177,20 @@ public final class MainActivity extends AppCompatActivity {
    if(ImageSession.viewing())return;
    LocalMedia current=LocalAudioService.current();
    if(current!=null){
-    if(!current.audio()&&selected!=null&&current.uri.equals(selected.url)){
-     showCastFile(current,onVideoPage()&&!videoMinimized);
-    }
+    if(!current.audio()){
+     showCastFile(current,true);
+     if(activityStarted)openCastVideo(current.displayName());
+    }else if(activityStarted)startActivity(AudioPlayerActivity.openingFile(MainActivity.this,current,true));
     return;
    }
-   if(RadioPlaybackService.selectedFile()!=null||RadioPlaybackService.selectedStation()!=null)return;
+   LocalMedia radioFile=RadioPlaybackService.selectedFile();
+   RadioStation radio=RadioPlaybackService.selectedStation();
+   if(radioFile!=null||radio!=null){
+    if(activityStarted)startActivity(radioFile!=null
+     ?AudioPlayerActivity.openingFile(MainActivity.this,radioFile,true)
+     :AudioPlayerActivity.openingRadio(MainActivity.this,radio,true));
+    return;
+   }
    if(selected!=null&&player!=null&&player.getCurrentMediaItem()!=null&&!localPlayerAttached
      &&!selected.url.startsWith("content:")){
     play(selected,player.getCurrentPosition());
@@ -190,14 +198,19 @@ public final class MainActivity extends AppCompatActivity {
    }
    ParkedPlayback parked=ParkedPlayback.read(MainActivity.this);
    if(parked==null)return;
-   if(parked.radio!=null)CastPlayback.playRadio(MainActivity.this,parked.radio);
+   if(parked.radio!=null){
+    CastPlayback.playRadio(MainActivity.this,parked.radio);
+    if(activityStarted)startActivity(AudioPlayerActivity.openingRadio(MainActivity.this,parked.radio,true));
+   }
    else if(parked.file!=null)resumeParkedFile(parked);
    else play(parked.video,parked.position);
   }
   public void onSessionResumed(CastSession s,boolean suspended) {
-   if(!fullscreen)showVideoPanel(false);
    watchRemote();
    updateMiniPlayerParams();
+   if(activityStarted&&CastPlayback.hasMedia(MainActivity.this)&&!CastPlayback.audio(MainActivity.this)
+     &&!CastPlayback.image(MainActivity.this))openCastVideo(CastPlayback.title(MainActivity.this));
+   else if(!fullscreen)showVideoPanel(false);
    playbackPanel.refresh();
   }
   public void onSessionEnded(CastSession s,int error) {watchRemote();if(playbackPanel!=null) playbackPanel.refresh();if(adapter!=null) adapter.notifyDataSetChanged(); }
@@ -1502,18 +1515,21 @@ public final class MainActivity extends AppCompatActivity {
   if(!resumeParked&&!continuingVideoQueue&&position<=0)position=PlaybackHistory.resume(this,entry);
   if(entry.image()){if(player!=null&&(LocalAudioService.current()==null||!LocalAudioService.current().audio()))player.pause();startActivity(ImageViewerActivity.intent(this,entry,queue));return;}
   if(!entry.audio()){
-   exitFullscreen();
+   if(!CastPlayback.connected(this))exitFullscreen();
    RecentPlayback.rememberVideo(this,LocalMediaPage.streamingKind(destination),FavoriteLists.of(entry));
   }
   if(CastPlayback.connected(this)){if(android.os.Build.VERSION.SDK_INT>=37&&checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")!=android.content.pm.PackageManager.PERMISSION_GRANTED){pendingCastFile=entry;pendingCastResumeParked=resumeParked;pendingCastPosition=position;pendingCastQueue=new ArrayList<>(queue);requestPermissions(new String[]{"android.permission.ACCESS_LOCAL_NETWORK"},7300);return;}CastPlayback.playLocal(this,entry,queue,position,resumeParked);if(!entry.audio()){
     if(!continuingVideoQueue)beginVideoPage();
     waitingCloudCastVideo=entry;
     waitingCloudCastSelection=CastPlayback.selection();
+    showCastFile(entry,true);
+    openCastVideo(entry.displayName());
     watchRemote();
     syncCloudCastVideo();
    }else{
     closeVideoPage();
     if(selected!=null&&selected.url.startsWith("content:"))hideCloudCastVideo();
+    startActivity(AudioPlayerActivity.openingFile(this,entry,true));
    }
    return;}
   LocalMedia current=LocalAudioService.current();
@@ -2328,7 +2344,7 @@ public final class MainActivity extends AppCompatActivity {
    requestPermissions(new String[]{"android.permission.ACCESS_LOCAL_NETWORK"},7304);
    return;
   }
-  resetVideoAudioMode();videoContinuation=null;exitFullscreen();pendingLocalVideo=null;ParkedPlayback.clear(this);PlaybackKeyboard.hide(this);
+  resetVideoAudioMode();videoContinuation=null;if(connectedCast()==null)exitFullscreen();pendingLocalVideo=null;ParkedPlayback.clear(this);PlaybackKeyboard.hide(this);
   if(tvAnchor!=null&&(channel.kind!=Playlist.Kind.TV||!channel.url.equals(tvActiveUrl))){tvAnchor=null;tvBackupIndex=0;tvActiveUrl=null;}
   final int castRequest=++castLoadGeneration;
   videoMinimized=false;
@@ -2340,9 +2356,12 @@ public final class MainActivity extends AppCompatActivity {
   if(!same) resumePosition=0;else rememberPlayback();
   if(channel.url.startsWith("content:")){playLocal(new LocalMedia(channel.url,channel.name,"video/*",false));return;}
   if(!continuingVideoQueue&&!same)beginVideoPage();
-  selected=channel;PlaybackMark previous=PlaybackHistory.get(this,channel.url);long legacyPosition=library.lastPlayed!=null&&library.lastPlayed.url.equals(channel.url)?library.lastPlayedPosition:resumePosition;long savedPosition=channel.kind==Playlist.Kind.TV?0:requestedPosition>=0?requestedPosition:previous.duration>0?previous.resume():legacyPosition;changeLibrary(()->{library.lastPlayed=tvAnchor!=null?tvAnchor.channel:channel;library.lastPlayedPosition=savedPosition;});CastSession session=connectedCast();playbackPanel.setTitle(channel.name);showVideoPanel(true);playbackPanel.hideControls();status.setVisibility(View.GONE);hideFullscreenSystemBars();
+  selected=channel;PlaybackMark previous=PlaybackHistory.get(this,channel.url);long legacyPosition=library.lastPlayed!=null&&library.lastPlayed.url.equals(channel.url)?library.lastPlayedPosition:resumePosition;long savedPosition=channel.kind==Playlist.Kind.TV?0:requestedPosition>=0?requestedPosition:previous.duration>0?previous.resume():legacyPosition;changeLibrary(()->{library.lastPlayed=tvAnchor!=null?tvAnchor.channel:channel;library.lastPlayedPosition=savedPosition;});CastSession session=connectedCast();playbackPanel.setTitle(channel.name);showVideoPanel(true);if(session==null)playbackPanel.hideControls();status.setVisibility(View.GONE);hideFullscreenSystemBars();
   if(session!=null && session.isConnected() && session.getRemoteMediaClient()!=null) {
-   exitFullscreen();video.setVisibility(View.VISIBLE);if(player!=null){player.stop();player.clearMediaItems();}video.setPlayer(null);watchRemote();playbackPanel.refresh();
+   video.setPlayer(null);
+   openCastVideo(channel.name);
+   if(player!=null){player.stop();player.clearMediaItems();}
+   watchRemote();
    CastHistory.beforeLoad();final int selectedRequest=CastPlayback.beginSelection();String sessionId=session.getSessionId();
    Runnable resolveCast=()->{CastStream stream=CastStream.resolve(channel.url,channel.kind==Playlist.Kind.TV);runOnUiThread(()->{
     CastSession current=connectedCast();if(!CastPlayback.selectionCurrent(selectedRequest)||isDestroyed()||castRequest!=castLoadGeneration||current==null||!java.util.Objects.equals(sessionId,current.getSessionId())||current.getRemoteMediaClient()==null)return;
@@ -2481,12 +2500,21 @@ public final class MainActivity extends AppCompatActivity {
   fullscreenHost.setVisibility(View.GONE);
   drawer.setVisibility(View.VISIBLE);
  }
+ private void openCastVideo(String name){
+  playbackPanel.setTitle(name);
+  enterFullscreen(true);
+  if(fullscreen)playbackPanel.showControls();
+ }
  private void enterFullscreen() {
-  if(fullscreen||videoInPictureInPicture())return;
-  if(videoAudioOnly){openFullscreenAudio();return;}
   boolean castingVideo=CastPlayback.hasMedia(this)&&!CastPlayback.audio(this)&&!CastPlayback.image(this);
-  if(!castingVideo&&(selected==null||player==null))return;
   if(castingVideo)playbackPanel.setTitle(CastPlayback.title(this));
+  enterFullscreen(castingVideo);
+ }
+ private void enterFullscreen(boolean castingVideo) {
+  if(fullscreen||videoInPictureInPicture())return;
+  if(videoAudioOnly&&!castingVideo){openFullscreenAudio();return;}
+  if(!castingVideo&&(selected==null||player==null))return;
+  closeFullscreenAudio();
   if(onVideoPage())videoMinimized=false;
   fullscreen=true;
   fullscreenLandscape=false;

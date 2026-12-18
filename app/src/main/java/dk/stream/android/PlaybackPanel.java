@@ -137,6 +137,8 @@ public final class PlaybackPanel extends FrameLayout {
   });
   settings=new ImageButton(context);settings.setImageResource(R.drawable.ic_settings);settings.setImageTintList(android.content.res.ColorStateList.valueOf(Color.LTGRAY));settings.setBackgroundColor(Color.TRANSPARENT);PlaybackPressFeedback.apply(settings);settings.setContentDescription(context.getString(R.string.player_settings));settings.setPadding(dp(8),dp(8),dp(8),dp(8));buttons.addView(settings,new LinearLayout.LayoutParams(0,dp(44)));settings.setOnClickListener(this::showSettings);
   addView(controls,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
+  controls.addOnLayoutChangeListener((view,left,top,right,bottom,oldLeft,oldTop,oldRight,oldBottom)->
+   positionCastingStatus());
   back=new ImageButton(context);back.setImageResource(R.drawable.ic_expand_more);back.setContentDescription(UiText.text("Tilbage"));back.setImageTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));back.setBackgroundColor(Color.TRANSPARENT);PlaybackPressFeedback.apply(back);back.setPadding(dp(12),dp(12),dp(12),dp(12));FrameLayout.LayoutParams backPosition=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.START);backPosition.setMargins(dp(8),dp(8),dp(8),dp(8));addView(back,backPosition);back.setVisibility(GONE);back.setOnClickListener(view->{if(actions.fullscreen())actions.toggleFullscreen();});
   rotate=new ImageButton(context);
   rotate.setImageResource(R.drawable.ic_video_rotate);
@@ -230,7 +232,7 @@ public final class PlaybackPanel extends FrameLayout {
   else showControls();
  }
  public void showControls() {controls.setVisibility(VISIBLE);refresh();removeCallbacks(progressTick);post(progressTick);scheduleHide();}
- public void hideControls() {removeCallbacks(hideControls);removeCallbacks(progressTick);controls.setVisibility(GONE);back.setVisibility(GONE);rotate.setVisibility(GONE);video.hideController();}
+ public void hideControls() {removeCallbacks(hideControls);removeCallbacks(progressTick);controls.setVisibility(GONE);positionCastingStatus();back.setVisibility(GONE);rotate.setVisibility(GONE);video.hideController();}
  public void fullscreenLayout(boolean enabled) {
   fullscreenMode=enabled;outputs.setBackgroundColor(Color.TRANSPARENT);castOutput.setBackgroundColor(Color.TRANSPARENT);controls.setPadding(0,0,0,0);positionOutputs();
   video.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
@@ -376,12 +378,18 @@ public final class PlaybackPanel extends FrameLayout {
   if(!tracking) timeline.setProgress(enabled?(int)(position()*1000/Math.max(1,duration())):0);
   time.setText(duration()>0?getContext().getString(R.string.playback_time,clock(position()),clock(duration())):"");
  }
+ private void positionCastingStatus(){
+  int bottom=controlsVisible()?Math.max(dp(64),controls.getHeight()+dp(12)):dp(64);
+  if(fullscreenCast.getPaddingBottom()!=bottom)
+   fullscreenCast.setPadding(dp(48),dp(52),dp(48),bottom);
+ }
  private void updateCastingArtwork(){
   CastSession session=actions.castSession();
   boolean casting=session!=null;
   castingArtwork.setVisibility(casting&&!fullscreenMode?VISIBLE:GONE);
   fullscreenCast.setVisibility(casting&&fullscreenMode?VISIBLE:GONE);
   fullscreenCastingStatus.show(casting&&fullscreenMode);
+  if(casting&&fullscreenMode)positionCastingStatus();
   if(!casting||!fullscreenMode)return;
   var remote=session.getRemoteMediaClient();
   var media=remote==null?null:remote.getMediaInfo();

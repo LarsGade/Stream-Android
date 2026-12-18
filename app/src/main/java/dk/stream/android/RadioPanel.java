@@ -209,8 +209,10 @@ public final class RadioPanel extends LinearLayout {
   PlaybackKeyboard.hide(context);
   beforePlay.run();
   boolean casting=CastPlayback.connected(context);
-  if(casting)CastPlayback.playRadio(context,station);
-  else {
+  if(casting){
+   CastPlayback.playRadio(context,station);
+   context.startActivity(AudioPlayerActivity.openingRadio(context,station,true));
+  }else {
    androidx.core.content.ContextCompat.startForegroundService(context,RadioPlaybackService.playIntent(context,station));
    postDelayed(this::updatePlayback,300);
   }
