@@ -152,6 +152,32 @@ public class OpenSpotSaavnApiTest {
   assertFalse(result.hasMore);
   for(int page=1;page<=3;page++)assertEquals(String.valueOf(page),proxiedUrl().queryParameter("p"));
  }
+ @Test public void sameNamedArtistsKeepSeparateProfilesAndSongs()throws Exception{
+  var first=new JSONObject().put("id","first").put("name","Same Name");
+  var second=new JSONObject().put("id","second").put("name","Same Name");
+  proxy(new JSONObject().put("artists",new JSONArray().put(first)).put("total",22));
+  proxy(new JSONObject().put("artists",new JSONArray().put(first).put(second)).put("total",22));
+  var firstSong=new JSONObject().put("id","song1").put("title","First song")
+   .put("primary_artists","Same Name").put("primary_artists_id","first");
+  var secondSong=new JSONObject().put("id","song2").put("title","Second song")
+   .put("artists",new JSONObject().put("all",new JSONArray().put(second)));
+  var mixed=new JSONObject().put("songs",new JSONArray().put(firstSong).put(secondSong));
+  proxy(mixed);
+  proxy(mixed);
+
+  var api=api();
+  var result=api.searchArtists("Same Name",0);
+  assertEquals(List.of("first","second"),result.items.stream().map(artist->artist.id)
+   .collect(java.util.stream.Collectors.toList()));
+  assertEquals("1",proxiedUrl().queryParameter("p"));
+  assertEquals("2",proxiedUrl().queryParameter("p"));
+  assertEquals(List.of("jiosaavn_song1"),api.collection(result.items.get(0),0).songs.stream()
+   .map(song->song.id).collect(java.util.stream.Collectors.toList()));
+  assertEquals("first",proxiedUrl().queryParameter("artistId"));
+  assertEquals(List.of("jiosaavn_song2"),api.collection(result.items.get(1),0).songs.stream()
+   .map(song->song.id).collect(java.util.stream.Collectors.toList()));
+  assertEquals("second",proxiedUrl().queryParameter("artistId"));
+ }
  @Test public void rememberedSongCanIdentifyAnArtistProfileAfterReload()throws Exception{
   var known=new SaavnSong("jiosaavn_right","Momentet (feat. U$O)","L.O.C.","","","",232,
    "",true,"artist42","L.O.C.");

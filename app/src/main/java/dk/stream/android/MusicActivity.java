@@ -232,7 +232,7 @@ public final class MusicActivity extends AppCompatActivity {
        :"Ingen match fra internetkilden.");
      }else setStatus("");
      more.setVisibility(response.hasMore?View.VISIBLE:View.GONE);
-     openExactArtist();
+     openExactArtist(response.hasMore);
     });
    }
   }catch(Exception failure){
@@ -353,24 +353,17 @@ public final class MusicActivity extends AppCompatActivity {
   searchBox.setTextSilently(name);
   search(false);
  }
- private void openExactArtist(){
-  if(artistToOpen.isEmpty())return;
+ private void openExactArtist(boolean hasMore){
+  if(artistToOpen.isEmpty()||hasMore)return;
   String name=artistToOpen;
   artistToOpen="";
   OpenSpotSaavnApi.Entity match=null;
-  int bestRank=2;
-  boolean ambiguous=false;
   for(OpenSpotSaavnApi.Entity entity:entities){
-   int rank=SearchQuery.artistRank(entity.name,name);
-   if(rank>=2)continue;
-   if(rank==bestRank)ambiguous=true;
-   if(rank<bestRank){
-    match=entity;
-    bestRank=rank;
-    ambiguous=false;
-   }
+   if(!SearchQuery.exactArtist(entity.name,name))continue;
+   if(match!=null)return;
+   match=entity;
   }
-  if(match!=null&&!ambiguous)openCollection(match,false);
+  if(match!=null)openCollection(match,false);
  }
  private void openAlbum(SaavnSong song){if(!song.albumId.isEmpty()){openCollection(new OpenSpotSaavnApi.Entity(OpenSpotSaavnApi.ALBUM,song.albumId,song.album,"",song.image),false);return;}if(!OpenSpotSaavnApi.owns(song.id))return;int request=++generation;worker.execute(()->{try{SaavnSong fresh=SaavnMusic.resolve(this,song.id,true);handler.post(()->{if(closed||request!=generation)return;if(!fresh.albumId.isEmpty())openAlbum(fresh);});}catch(Exception ignored){}});}
  private void playSourceFile(LocalMedia file){

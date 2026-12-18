@@ -85,8 +85,8 @@ final class OpenSpotSaavnApi {
   Map<String,Entity> matches=new LinkedHashMap<>();
   addArtists(matches,results.items,query);
   int lastPage=page;
-  // Provider pagination counts loose matches, even when the display filter rejects the whole page.
-  while(results.hasMore&&matches.isEmpty()&&lastPage-page<4&&lastPage<Integer.MAX_VALUE-1){
+  // Distinct artist profiles with the same name can be spread across catalog pages.
+  while(results.hasMore&&lastPage-page<4&&lastPage<Integer.MAX_VALUE-1){
    try{
     EntityPage next=searchEntities(original,lastPage+1,ARTIST);
     lastPage++;
@@ -152,26 +152,28 @@ final class OpenSpotSaavnApi {
   JSONObject response=songSearchResponse(term,0);
   JSONArray songs=songRows(response);
   for(int index=0;index<songs.length();index++){
-   List<Entity> artists=new ArrayList<>();
    JSONObject song=songs.optJSONObject(index);
-   if(song==null)continue;
-   addArtistCredits(artists,primaryArtists(song));
-   JSONObject more=song.optJSONObject("more_info");
-   JSONObject map=more==null?null:more.optJSONObject("artistMap");
-   if(map!=null){
-    addArtistCredits(artists,map.optJSONArray("featured_artists"));
-    addArtistCredits(artists,map.optJSONArray("artists"));
-   }
-   JSONObject credits=song.optJSONObject("artists");
-   if(credits!=null){
-    addArtistCredits(artists,credits.optJSONArray("featured"));
-    addArtistCredits(artists,credits.optJSONArray("all"));
-   }
-   addFlatArtistCredits(artists,song);
-   if(more!=null)addFlatArtistCredits(artists,more);
-   addArtists(matches,artists,query);
-
+   if(song!=null)addArtists(matches,songArtistCredits(song),query);
   }
+ }
+
+ private static List<Entity> songArtistCredits(JSONObject song){
+  List<Entity> artists=new ArrayList<>();
+  addArtistCredits(artists,primaryArtists(song));
+  JSONObject more=song.optJSONObject("more_info");
+  JSONObject map=more==null?null:more.optJSONObject("artistMap");
+  if(map!=null){
+   addArtistCredits(artists,map.optJSONArray("featured_artists"));
+   addArtistCredits(artists,map.optJSONArray("artists"));
+  }
+  JSONObject credits=song.optJSONObject("artists");
+  if(credits!=null){
+   addArtistCredits(artists,credits.optJSONArray("featured"));
+   addArtistCredits(artists,credits.optJSONArray("all"));
+  }
+  addFlatArtistCredits(artists,song);
+  if(more!=null)addFlatArtistCredits(artists,more);
+  return artists;
  }
 
  private static void addArtistCredits(List<Entity> artists,JSONArray credits){
@@ -220,7 +222,19 @@ final class OpenSpotSaavnApi {
   if(entity.type==ARTIST)url.addQueryParameter("artistId",entity.id).addQueryParameter("page",String.valueOf(page+1)).addQueryParameter("n_song","50");else url.addQueryParameter("albumid",entity.id);
   JSONObject data=proxied(url.build());JSONArray rows=collectionRows(data,0);if(rows==null)throw new IOException("Saavn kunne ikke hente sangene.");
   List<SaavnSong> songs=new ArrayList<>();Set<String> seen=new HashSet<>();
-  for(int i=0;i<rows.length();i++){try{SaavnSong song=parse(rows.getJSONObject(i),false);if(seen.add(song.id))songs.add(song);}catch(JSONException ignored){}}
+  for(int index=0;index<rows.length();index++){
+   JSONObject item=rows.optJSONObject(index);
+   if(item==null)continue;
+   if(entity.type==ARTIST){
+    List<Entity> credits=songArtistCredits(item);
+    // Older catalog responses omit artist IDs. In that case the artist-specific endpoint is authoritative.
+    if(!credits.isEmpty()&&credits.stream().noneMatch(credit->entity.id.equals(credit.id)))continue;
+   }
+   try{
+    SaavnSong song=parse(item,false);
+    if(seen.add(song.id))songs.add(song);
+   }catch(JSONException invalid){/* Skip incomplete catalog entries. */}
+  }
   JSONObject response=data.optJSONObject("response");if(response==null)response=data;JSONObject top=response.optJSONObject("topSongs");int total=top==null?response.optInt("total_songs",response.optInt("song_count",response.optInt("total",-1))):top.optInt("total",-1);
   String cover=image(response.optString("image",response.optString("artistImage","")));
   JSONObject artistPage=response.optJSONObject("artistPage");
