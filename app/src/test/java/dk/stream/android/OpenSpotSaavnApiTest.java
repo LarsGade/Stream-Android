@@ -68,6 +68,22 @@ public class OpenSpotSaavnApiTest {
   artists.sort(SearchQuery.artistOrder("KANDIS"));
   assertEquals(List.of("exact","collab","guest","partial"),artists.stream().map(artist->artist.id).collect(java.util.stream.Collectors.toList()));
  }
+ @Test public void artistSearchFindsANameWithPeriodsInSongCredits()throws Exception{
+  var unrelated=new JSONObject().put("id","unrelated").put("name","Rain Sounds");
+  var partial=new JSONObject().put("id","partial").put("name","Star Boy L.O.C");
+  proxy(new JSONObject().put("artists",new JSONArray().put(unrelated).put(partial)));
+  proxy(new JSONObject().put("artists",new JSONArray()));
+  var realArtist=new JSONObject().put("id","correct").put("name","L.O.C.");
+  var credits=new JSONObject().put("primary",new JSONArray().put(unrelated).put(realArtist));
+  proxy(new JSONObject().put("songs",new JSONArray().put(new JSONObject().put("artists",credits))));
+
+  var result=api().searchArtists("l.o.c.",0);
+  assertEquals(List.of("correct","partial"),result.items.stream()
+   .map(artist->artist.id).collect(java.util.stream.Collectors.toList()));
+  assertEquals("l.o.c.",proxiedUrl().queryParameter("q"));
+  assertEquals("loc",proxiedUrl().queryParameter("q"));
+  assertEquals("search.getResults",proxiedUrl().queryParameter("__call"));
+ }
  @Test public void artistSearchUsesArtistEndpointAndReturnsProfiles()throws Exception{
   proxy(new JSONObject().put("response",new JSONObject().put("artists",new JSONArray().put(new JSONObject().put("id","42").put("name","Artist &amp; Band").put("image","https://example.com/150x150.jpg"))).put("total",25)));
   OpenSpotSaavnApi.EntityPage result=api().searchEntities("Artist",0,OpenSpotSaavnApi.ARTIST);assertEquals("search.getArtistResults",proxiedUrl().queryParameter("__call"));assertEquals(1,result.items.size());assertEquals("42",result.items.get(0).id);assertEquals("Artist & Band",result.items.get(0).name);assertEquals(OpenSpotSaavnApi.ARTIST,result.items.get(0).type);assertTrue(result.hasMore);

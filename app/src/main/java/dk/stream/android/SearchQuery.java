@@ -28,9 +28,23 @@ final class SearchQuery {
  }
 
  static java.util.Comparator<OpenSpotSaavnApi.Entity> artistOrder(String query){
-  String search=normalizeName(term(query));
-  return java.util.Comparator.<OpenSpotSaavnApi.Entity>comparingInt(artist->nameRank(normalizeName(artist.name),search))
+  return java.util.Comparator.<OpenSpotSaavnApi.Entity>comparingInt(artist->artistRank(artist.name,query))
    .thenComparing(artist->!artist.danishArtist);
+ }
+
+ static int artistRank(String name,String query){
+  String term=normalizeName(term(query));
+  String candidate=normalizeName(name);
+  if(term.equals(candidate))return 0;
+  String search=term.replace(".","");
+  String compact=candidate.replace(".","");
+  if(search.isEmpty())return 5;
+  if(compact.equals(search))return 1;
+  return 1+nameRank(compact,search);
+ }
+
+ static boolean artistMatches(String name,String query){
+  return artistRank(name,query)<(exact(query)?2:5);
  }
 
  static String normalizeName(String name){

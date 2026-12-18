@@ -15,7 +15,7 @@ final class OpenSpotSaavnApi {
  static final String PROXY="https://nextjs-proxy-gamma.vercel.app/api/proxy";
  static final String PREFIX="jiosaavn_";
  private static final String USER_AGENT="Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
- private final HttpUrl base,proxy;private final OkHttpClient client;private volatile Call active;
+ private final HttpUrl base,proxy;private final OkHttpClient client;private volatile Call active;private volatile boolean cancelled;
  OpenSpotSaavnApi(String address,String proxy){this(address,proxy,SaavnApi.HTTP);}
  OpenSpotSaavnApi(String address,String proxy,OkHttpClient client){this.base=endpoint(address);this.proxy=endpoint(proxy);this.client=client;}
  static HttpUrl endpoint(String address){HttpUrl url=HttpUrl.parse(address==null?"":address.trim());if(url==null||!url.username().isEmpty()||!url.password().isEmpty()||url.query()!=null||url.fragment()!=null)throw new IllegalArgumentException("Angiv en gyldig HTTP/HTTPS-adresse uden login eller søgeparametre.");return url;}
@@ -28,13 +28,31 @@ final class OpenSpotSaavnApi {
  }
  Page searchMusic(String query,int page)throws IOException{
   if(query==null||query.trim().isEmpty()||page<0||page==Integer.MAX_VALUE)throw new IllegalArgumentException("Indtast en søgning.");
-  HttpUrl url=route("search.getResults").addQueryParameter("q",query.trim()).addQueryParameter("p",String.valueOf(page+1)).addQueryParameter("n","20").build();
-  JSONObject data=proxied(url);JSONObject response=data.optJSONObject("response");if(response==null)response=data;
-   JSONArray rows=response.optJSONArray("songs");if(rows==null)rows=response.optJSONArray("results");
-   if(rows==null)throw new IOException("Saavn returnerede ugyldige søgeresultater.");
+  JSONObject response=songSearchResponse(query,page);
+  JSONArray rows=songRows(response);
    List<SaavnSong> songs=new ArrayList<>();Set<String> seen=new HashSet<>();
    for(int i=0;i<rows.length();i++){try{SaavnSong song=parse(rows.getJSONObject(i),false);if(seen.add(song.id))songs.add(song);}catch(JSONException ignored){}}
    int total=response.optInt("total",-1);return new Page(songs,total>=0?(long)(page+1)*20<total:rows.length()>=20);
+ }
+ private JSONObject songSearchResponse(String query,int page)throws IOException{
+  HttpUrl url=route("search.getResults").addQueryParameter("q",query.trim())
+   .addQueryParameter("p",String.valueOf(page+1)).addQueryParameter("n","20").build();
+  JSONObject data=proxied(url);
+  JSONObject response=data.optJSONObject("response");
+  return response==null?data:response;
+ }
+ private static JSONArray songRows(JSONObject response)throws IOException{
+  JSONArray rows=response.optJSONArray("songs");
+  if(rows==null)rows=response.optJSONArray("results");
+  if(rows==null)throw new IOException("Saavn returnerede ugyldige søgeresultater.");
+  return rows;
+ }
+ private static JSONArray primaryArtists(JSONObject song){
+  JSONObject more=song.optJSONObject("more_info");
+  JSONObject map=more==null?null:more.optJSONObject("artistMap");
+  JSONArray primary=map==null?null:map.optJSONArray("primary_artists");
+  JSONObject artists=song.optJSONObject("artists");
+  return primary==null&&artists!=null?artists.optJSONArray("primary"):primary;
  }
  static final int SONG=0,ARTIST=1,ALBUM=2;
  static final class Entity {
@@ -46,6 +64,58 @@ final class OpenSpotSaavnApi {
   final List<Entity> items;final boolean hasMore;
   EntityPage(List<Entity> items,boolean more){this.items=items;this.hasMore=more;}
  }
+ EntityPage searchArtists(String query,int page)throws IOException{
+  String original=SearchQuery.term(query);
+  EntityPage results=searchEntities(original,page,ARTIST);
+  Map<String,Entity> matches=new LinkedHashMap<>();
+  addArtists(matches,results.items,query);
+  if(page==0&&!hasExactArtist(matches.values(),query)){
+   String alternative=original.replace(".","").trim();
+   if(!alternative.isEmpty()&&!alternative.equals(original)){
+    try{addArtists(matches,searchEntities(alternative,0,ARTIST).items,query);}
+    catch(IOException unavailable){if(cancelled)throw unavailable;}
+   }
+   if(!hasExactArtist(matches.values(),query)){
+    try{addArtists(matches,artistsInSongs(original),query);}
+    catch(IOException unavailable){if(cancelled)throw unavailable;}
+   }
+   if(!hasExactArtist(matches.values(),query)&&!alternative.isEmpty()&&!alternative.equals(original)){
+    try{addArtists(matches,artistsInSongs(alternative),query);}
+    catch(IOException unavailable){if(cancelled)throw unavailable;}
+   }
+  }
+  List<Entity> sorted=new ArrayList<>(matches.values());
+  sorted.sort(SearchQuery.artistOrder(query));
+  return new EntityPage(sorted,results.hasMore);
+ }
+
+ private static boolean hasExactArtist(Collection<Entity> matches,String query){
+  return matches.stream().anyMatch(artist->SearchQuery.artistRank(artist.name,query)<2);
+ }
+ private static void addArtists(Map<String,Entity> matches,List<Entity> found,String query){
+  for(Entity artist:found)if(SearchQuery.artistMatches(artist.name,query))matches.putIfAbsent(artist.id,artist);
+ }
+ private List<Entity> artistsInSongs(String query)throws IOException{
+  JSONObject response=songSearchResponse(query,0);
+  JSONArray songs=songRows(response);
+  List<Entity> artists=new ArrayList<>();
+  for(int index=0;index<songs.length();index++){
+   JSONObject song=songs.optJSONObject(index);
+   if(song==null)continue;
+   JSONArray credits=primaryArtists(song);
+   if(credits==null)continue;
+   for(int credit=0;credit<credits.length();credit++){
+    JSONObject artist=credits.optJSONObject(credit);
+    if(artist==null)continue;
+    String id=artist.optString("id",artist.optString("artistId",""));
+    String name=SaavnSong.text(artist.optString("name",""));
+    if(!id.matches("[A-Za-z0-9_-]{1,100}")||name.isEmpty())continue;
+    artists.add(new Entity(ARTIST,id,name,"Kunstner",image(artist.optString("image","")),DanishMusic.artist(artist,name)));
+   }
+  }
+  return artists;
+ }
+
  EntityPage searchEntities(String query,int page,int type)throws IOException{
   if(query==null||query.trim().isEmpty()||page<0||page==Integer.MAX_VALUE||(type!=ARTIST&&type!=ALBUM))throw new IllegalArgumentException("Ugyldig musiksøgning.");
   String call=type==ARTIST?"search.getArtistResults":"search.getAlbumResults";
@@ -98,8 +168,8 @@ final class OpenSpotSaavnApi {
  private HttpUrl.Builder route(String call){return base.newBuilder().addQueryParameter("__call",call).addQueryParameter("_format","json").addQueryParameter("_marker","0").addQueryParameter("api_version","4").addQueryParameter("ctx","web6dot0");}
  private static SaavnSong parse(JSONObject item,boolean stream)throws JSONException,IOException{
   String id=item.getString("id");if(!id.matches("[A-Za-z0-9_-]{1,100}"))throw new JSONException("Invalid ID");
-  JSONObject more=item.optJSONObject("more_info");if(more==null)more=new JSONObject();JSONObject map=more.optJSONObject("artistMap"),artists=item.optJSONObject("artists");
-  JSONArray primary=map==null?null:map.optJSONArray("primary_artists");if(primary==null&&artists!=null)primary=artists.optJSONArray("primary");
+  JSONObject more=item.optJSONObject("more_info");if(more==null)more=new JSONObject();
+  JSONArray primary=primaryArtists(item);
   boolean danish=false;List<String> names=new ArrayList<>();if(primary!=null)for(int i=0;i<primary.length();i++){JSONObject artist=primary.optJSONObject(i);if(artist!=null&&!artist.optString("name").isEmpty()){String name=SaavnSong.text(artist.optString("name"));names.add(name);danish|=DanishMusic.artist(artist,name);}}
   JSONObject firstArtist=primary==null?null:primary.optJSONObject(0);
   String artistId=firstArtist==null?"":firstArtist.optString("id",firstArtist.optString("artistId",""));
@@ -122,6 +192,7 @@ final class OpenSpotSaavnApi {
  private static byte[] decodeBase64(String value)throws IOException{okio.ByteString bytes=okio.ByteString.decodeBase64(value);if(bytes==null)throw new IOException("Invalid media address");return bytes.toByteArray();}
  private JSONObject get(Request request)throws IOException{
   Call call=client.newCall(request.newBuilder().header("Accept","application/json").build());active=call;
+  if(cancelled)call.cancel();
   try(Response response=call.execute()){
    if(!response.isSuccessful())throw new IOException("Musikkilden svarede med fejl "+response.code()+". Prøv igen senere.");if(response.body()==null)throw new IOException("Musikkilden returnerede et tomt svar.");
    ByteArrayOutputStream bytes=new ByteArrayOutputStream();try(InputStream input=response.body().byteStream()){byte[] buffer=new byte[8192];int count;while((count=input.read(buffer))!=-1){if(bytes.size()+count>4*1024*1024)throw new IOException("Svaret fra musikkilden er for stort.");bytes.write(buffer,0,count);}}
@@ -131,5 +202,5 @@ final class OpenSpotSaavnApi {
   catch(ConnectException unavailable){throw new IOException("Der kunne ikke oprettes forbindelse til musikkilden. Prøv igen senere.",unavailable);}
   finally{if(active==call)active=null;}
  }
- void cancel(){Call call=active;if(call!=null)call.cancel();}
+ void cancel(){cancelled=true;Call call=active;if(call!=null)call.cancel();}
 }
