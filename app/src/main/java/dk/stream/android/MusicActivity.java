@@ -192,7 +192,34 @@ public final class MusicActivity extends AppCompatActivity {
   worker.execute(()->{if(closed||request!=generation)return;try{
    if(type==OpenSpotSaavnApi.SONG){OpenSpotSaavnApi.Page response=connection.searchMusic(SearchQuery.term(text),requestedPage);SaavnMusic.remember(this,response.songs);handler.post(()->{if(closed||request!=generation)return;
    mergeSongs(response.songs,requestedPage);page=requestedPage;setLoadingMusic(false);setStatus(response.summary(tracks.size()));more.setVisibility(response.hasMore?View.VISIBLE:View.GONE);});}
-   else{OpenSpotSaavnApi.EntityPage response=type==OpenSpotSaavnApi.ARTIST?connection.searchArtists(text,requestedPage):connection.searchEntities(SearchQuery.term(text),requestedPage,type);handler.post(()->{if(closed||request!=generation)return;if(requestedPage==0)entities.clear();Set<String> seen=new HashSet<>();for(OpenSpotSaavnApi.Entity entity:entities)seen.add(entity.id);for(OpenSpotSaavnApi.Entity entity:response.items)if((type==OpenSpotSaavnApi.ARTIST||!SearchQuery.exact(text)||SearchQuery.matches(entity.name,text))&&seen.add(entity.id))entities.add(entity);if(type==OpenSpotSaavnApi.ARTIST){if(entities.stream().anyMatch(artist->SearchQuery.exactArtist(artist.name,text)))entities.removeIf(artist->!SearchQuery.exactArtist(artist.name,text));entities.sort(SearchQuery.artistOrder(text));}page=requestedPage;setLoadingMusic(false);adapter.notifyDataSetChanged();setStatus(entities.size()+" "+(type==OpenSpotSaavnApi.ARTIST?"kunstnere":"album"));more.setVisibility(response.hasMore?View.VISIBLE:View.GONE);openExactArtist();});}
+   else{
+    OpenSpotSaavnApi.EntityPage response=type==OpenSpotSaavnApi.ARTIST
+     ?connection.searchArtists(text,requestedPage):connection.searchEntities(SearchQuery.term(text),requestedPage,type);
+    SaavnMusic.remember(this,response.creditedSongs);
+    handler.post(()->{
+     if(closed||request!=generation)return;
+     Set<String> seen=new HashSet<>();
+     for(OpenSpotSaavnApi.Entity entity:entities)seen.add(entity.id);
+     for(OpenSpotSaavnApi.Entity entity:response.items)
+      if((type==OpenSpotSaavnApi.ARTIST||!SearchQuery.exact(text)||SearchQuery.matches(entity.name,text))
+        &&seen.add(entity.id))entities.add(entity);
+     if(type==OpenSpotSaavnApi.ARTIST){
+      if(entities.stream().anyMatch(artist->SearchQuery.exactArtist(artist.name,text))){
+       entities.removeIf(artist->!SearchQuery.exactArtist(artist.name,text));
+       tracks.clear();
+      }else if(requestedPage==0)tracks.addAll(response.creditedSongs);
+      entities.sort(SearchQuery.artistOrder(text));
+     }
+     page=requestedPage;
+     setLoadingMusic(false);
+     adapter.notifyDataSetChanged();
+     setStatus(type==OpenSpotSaavnApi.ARTIST
+      ?entities.size()+" kunstnere"+(tracks.isEmpty()?"":" · "+tracks.size()+" sange")
+      :entities.size()+" album");
+     more.setVisibility(response.hasMore?View.VISIBLE:View.GONE);
+     openExactArtist();
+    });
+   }
   }catch(Exception failure){showFailure(request,failure);}});
  }
  private void openCollection(OpenSpotSaavnApi.Entity entity,boolean append){
@@ -479,18 +506,27 @@ public final class MusicActivity extends AppCompatActivity {
      if(!entityResults&&!visibleTracks.isEmpty())recentHeading.setVisibility(View.VISIBLE);
     }else if(!SearchQuery.partial(text)){
      for(SaavnSong song:tracks)
-      if(SearchQuery.exact(text)?SearchQuery.matches(song.title,text):selectedEntity==null
-       ||SearchQuery.matches(song.title,song.title+" "+song.artist+" "+song.album,text))visibleTracks.add(song);
+      if(entityResults||(SearchQuery.exact(text)?SearchQuery.matches(song.title,text):selectedEntity==null
+       ||SearchQuery.matches(song.title,song.title+" "+song.artist+" "+song.album,text)))visibleTracks.add(song);
     }
    }
    super.notifyDataSetChanged();
   }
-  public int getCount(){return favorites?visibleFavorites.size():fileMatches.size()+(entityResults?entities.size():visibleTracks.size());}
+  public int getCount(){return favorites?visibleFavorites.size():fileMatches.size()+onlineCount();}
+  private int onlineCount(){return (entityResults?entities.size():0)+visibleTracks.size();}
   public Object getItem(int position){
    if(favorites)return visibleFavorites.get(position);
-   if(position<fileMatches.size())return fileMatches.get(position);
-   int online=position-fileMatches.size();
-   return entityResults?entities.get(online):visibleTracks.get(online);
+   int paired=Math.min(fileMatches.size(),onlineCount());
+   if(position<2*paired){
+    int index=position/2;
+    return position%2==0?fileMatches.get(index):onlineItem(index);
+   }
+   if(fileMatches.size()>paired)return fileMatches.get(position-paired);
+   return onlineItem(position-paired);
+  }
+  private Object onlineItem(int position){
+   if(!entityResults)return visibleTracks.get(position);
+   return position<entities.size()?entities.get(position):visibleTracks.get(position-entities.size());
   }
   public long getItemId(int position){return position;}
   public View getView(int position,View recycled,ViewGroup parent){

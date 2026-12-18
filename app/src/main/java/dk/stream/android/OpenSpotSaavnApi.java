@@ -61,13 +61,24 @@ final class OpenSpotSaavnApi {
   Entity(int type,String id,String name,String detail,String image,boolean danishArtist){this.danishArtist=danishArtist;this.type=type;this.id=id;this.name=name;this.detail=detail;this.image=image;}
  }
  static final class EntityPage {
-  final List<Entity> items;final boolean hasMore;
-  EntityPage(List<Entity> items,boolean more){this.items=items;this.hasMore=more;}
+  final List<Entity> items;final List<SaavnSong> creditedSongs;final boolean hasMore;
+  EntityPage(List<Entity> items,boolean more){this(items,Collections.emptyList(),more);}
+  EntityPage(List<Entity> items,List<SaavnSong> creditedSongs,boolean more){
+   this.items=items;this.creditedSongs=creditedSongs;this.hasMore=more;
+  }
  }
  EntityPage searchArtists(String query,int page)throws IOException{
   String original=SearchQuery.term(query);
-  EntityPage results=searchEntities(original,page,ARTIST);
+  EntityPage results;
+  IOException profileFailure=null;
+  try{results=searchEntities(original,page,ARTIST);}
+  catch(IOException unavailable){
+   if(cancelled||page!=0)throw unavailable;
+   profileFailure=unavailable;
+   results=new EntityPage(Collections.emptyList(),false);
+  }
   Map<String,Entity> matches=new LinkedHashMap<>();
+  Map<String,SaavnSong> creditedSongs=new LinkedHashMap<>();
   addArtists(matches,results.items,query);
   if(page==0&&!hasExactArtist(matches.values(),query)){
    String alternative=original.replace(".","").trim();
@@ -76,11 +87,11 @@ final class OpenSpotSaavnApi {
     catch(IOException unavailable){if(cancelled)throw unavailable;}
    }
    if(!hasExactArtist(matches.values(),query)){
-    try{addArtists(matches,artistsInSongs(original),query);}
+    try{findSongCredits(original,query,matches,creditedSongs);}
     catch(IOException unavailable){if(cancelled)throw unavailable;}
    }
    if(!hasExactArtist(matches.values(),query)&&!alternative.isEmpty()&&!alternative.equals(original)){
-    try{addArtists(matches,artistsInSongs(alternative),query);}
+    try{findSongCredits(alternative,query,matches,creditedSongs);}
     catch(IOException unavailable){if(cancelled)throw unavailable;}
    }
    if(!hasExactArtist(matches.values(),query)){
@@ -89,13 +100,14 @@ final class OpenSpotSaavnApi {
    }
    if(!hasExactArtist(matches.values(),query)&&SearchQuery.exactArtist("L.O.C.",query)){
     // A track title gives a more specific catalog query than these three initials.
-    try{addArtists(matches,artistsInSongs("Nyt fra vestfronten"),query);}
+    try{findSongCredits("Nyt fra vestfronten",query,matches,creditedSongs);}
     catch(IOException unavailable){if(cancelled)throw unavailable;}
    }
   }
+  if(profileFailure!=null&&matches.isEmpty()&&creditedSongs.isEmpty())throw profileFailure;
   List<Entity> sorted=new ArrayList<>(matches.values());
   sorted.sort(SearchQuery.artistOrder(query));
-  return new EntityPage(sorted,results.hasMore);
+  return new EntityPage(sorted,hasExactArtist(sorted,query)?Collections.emptyList():new ArrayList<>(creditedSongs.values()),results.hasMore);
  }
 
  private static boolean hasExactArtist(Collection<Entity> matches,String query){
@@ -119,11 +131,12 @@ final class OpenSpotSaavnApi {
   return artists;
  }
 
- private List<Entity> artistsInSongs(String query)throws IOException{
-  JSONObject response=songSearchResponse(query,0);
+ private void findSongCredits(String term,String query,Map<String,Entity> matches,
+  Map<String,SaavnSong> creditedSongs)throws IOException{
+  JSONObject response=songSearchResponse(term,0);
   JSONArray songs=songRows(response);
-  List<Entity> artists=new ArrayList<>();
   for(int index=0;index<songs.length();index++){
+   List<Entity> artists=new ArrayList<>();
    JSONObject song=songs.optJSONObject(index);
    if(song==null)continue;
    addArtistCredits(artists,primaryArtists(song));
@@ -140,8 +153,14 @@ final class OpenSpotSaavnApi {
    }
    addFlatArtistCredits(artists,song);
    if(more!=null)addFlatArtistCredits(artists,more);
+   addArtists(matches,artists,query);
+   try{
+    SaavnSong track=parse(song,false);
+    boolean exactCredit=artists.stream().anyMatch(artist->SearchQuery.exactArtist(artist.name,query));
+    for(String name:track.artist.split(","))exactCredit|=SearchQuery.exactArtist(name.trim(),query);
+    if(exactCredit)creditedSongs.putIfAbsent(track.id,track);
+   }catch(JSONException invalid){/* A credit can still identify a real profile without a playable song. */}
   }
-  return artists;
  }
 
  private static void addArtistCredits(List<Entity> artists,JSONArray credits){
@@ -226,7 +245,7 @@ final class OpenSpotSaavnApi {
   JSONObject firstArtist=primary==null?null:primary.optJSONObject(0);
   String artistId=firstArtist==null?"":firstArtist.optString("id",firstArtist.optString("artistId",""));
   if(!artistId.matches("[A-Za-z0-9_-]{1,100}"))artistId="";
-  String artist=names.isEmpty()?SaavnSong.text(item.optString("primary_artists","")):join(names);
+  String artist=names.isEmpty()?SaavnSong.text(item.optString("primary_artists",more.optString("primary_artists",item.optString("singers",more.optString("singers",""))))):join(names);
   String title=SaavnSong.text(item.optString("title",item.optString("song","")));if(title.isEmpty())throw new JSONException("Missing title");
   String image=item.optString("image","").replaceFirst("^http://","https://").replace("150x150","500x500").replace("50x50","500x500");HttpUrl cover=HttpUrl.parse(image);if(cover==null)image="";
   String media="";if(stream){media=decodeMedia(more.optString("encrypted_media_url"));if("true".equalsIgnoreCase(more.optString("320kbps"))){HttpUrl url=HttpUrl.get(media);String path=url.encodedPath();if(path.endsWith("_96.mp4"))media=url.newBuilder().encodedPath(path.substring(0,path.length()-7)+"_320.mp4").build().toString();}}

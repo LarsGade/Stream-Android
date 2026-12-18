@@ -126,6 +126,20 @@ public class OpenSpotSaavnApiTest {
   assertEquals("Nyt fra vestfronten",proxiedUrl().queryParameter("q"));
  }
 
+ @Test public void artistSearchReturnsCreditedInternetTracksWithoutAProfileId()throws Exception{
+  for(int index=0;index<2;index++)proxy(new JSONObject().put("artists",new JSONArray()));
+  for(int index=0;index<2;index++)proxy(new JSONObject().put("songs",new JSONArray()));
+  proxy(new JSONObject().put("artists",new JSONObject().put("data",new JSONArray())));
+  proxy(new JSONObject().put("results",new JSONArray()
+   .put(new JSONObject().put("id","right").put("title","Nyt fra vestfronten")
+    .put("more_info",new JSONObject().put("singers","L.O.C.")))
+   .put(new JSONObject().put("id","wrong").put("title","L.O.C.").put("singers","Star Boy LOC"))));
+
+  var result=api().searchArtists("l.o.c.",0);
+  assertTrue(result.items.isEmpty());
+  assertEquals(1,result.creditedSongs.size());
+  assertEquals("jiosaavn_right",result.creditedSongs.get(0).id);
+ }
  @Test public void fileArtistSearchLooksAtTheArtistPartOfTheFilename(){
   assertTrue(SearchQuery.fileArtistMatches("L.O.C. - Nyt fra vestfronten","l.o.c."));
   assertTrue(SearchQuery.fileArtistMatches("Kandis - En sang","KANDIS"));
