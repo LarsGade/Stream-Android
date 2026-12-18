@@ -33,9 +33,23 @@ final class SearchQuery {
    .thenComparing(artist->!artist.danishArtist);
  }
 
- private static String normalizeName(String name){
-  return java.text.Normalizer.normalize(name,java.text.Normalizer.Form.NFC)
-   .toLowerCase(java.util.Locale.ROOT).trim().replaceAll("(?U)\\s+"," ");
+ static String normalizeName(String name){
+  String normalized=java.text.Normalizer.normalize(name,java.text.Normalizer.Form.NFC)
+   .toLowerCase(java.util.Locale.ROOT);
+  StringBuilder result=new StringBuilder(normalized.length());
+  boolean space=false;
+  for(int index=0;index<normalized.length();){
+   int codePoint=normalized.codePointAt(index);
+   index+=Character.charCount(codePoint);
+   if(Character.isWhitespace(codePoint)||Character.isSpaceChar(codePoint)||codePoint==0x85){
+    space=result.length()>0;
+   }else{
+    if(space)result.append(' ');
+    result.appendCodePoint(codePoint);
+    space=false;
+   }
+  }
+  return result.toString();
  }
 
  private static int nameRank(String name,String search){

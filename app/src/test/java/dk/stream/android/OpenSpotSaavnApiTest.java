@@ -64,7 +64,7 @@ public class OpenSpotSaavnApiTest {
   artists.sort(SearchQuery.artistOrder("kandis"));
   assertEquals(List.of("collab","guest","partial"),artists.stream().map(artist->artist.id).collect(java.util.stream.Collectors.toList()));
 
-  artists.add(new OpenSpotSaavnApi.Entity(1,"exact","Kandis","",""));
+  artists.add(new OpenSpotSaavnApi.Entity(1,"exact","  Kandis\u00a0","",""));
   artists.sort(SearchQuery.artistOrder("KANDIS"));
   assertEquals(List.of("exact","collab","guest","partial"),artists.stream().map(artist->artist.id).collect(java.util.stream.Collectors.toList()));
  }
