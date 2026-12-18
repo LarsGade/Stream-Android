@@ -178,6 +178,7 @@ public final class MainActivity extends AppCompatActivity {
    LocalMedia current=LocalAudioService.current();
    if(current!=null){
     if(!current.audio()){
+     playbackPanel.expectCastMedia(current.uri);
      showCastFile(current,true);
      if(activityStarted)openCastVideo(current.displayName());
     }else if(activityStarted)startActivity(AudioPlayerActivity.openingFile(MainActivity.this,current,true));
@@ -307,7 +308,7 @@ public final class MainActivity extends AppCompatActivity {
    public void toggleFullscreen() {if(fullscreen) exitFullscreen();else enterFullscreen();}
    public Object castCover(){
     if(selected==null)return null;
-    String bundled=localLogos.find(selected.name);
+    String bundled=selected.kind==Playlist.Kind.TV?localLogos.find(selected.name):null;
     if(bundled!=null)return bundled;
     return selected.logoUrl.isEmpty()?null:LogoRequests.model(selected.logoUrl,selected.url);
    }
@@ -1522,6 +1523,7 @@ public final class MainActivity extends AppCompatActivity {
     if(!continuingVideoQueue)beginVideoPage();
     waitingCloudCastVideo=entry;
     waitingCloudCastSelection=CastPlayback.selection();
+    playbackPanel.expectCastMedia(entry.uri);
     showCastFile(entry,true);
     openCastVideo(entry.displayName());
     watchRemote();
@@ -2359,6 +2361,7 @@ public final class MainActivity extends AppCompatActivity {
   selected=channel;PlaybackMark previous=PlaybackHistory.get(this,channel.url);long legacyPosition=library.lastPlayed!=null&&library.lastPlayed.url.equals(channel.url)?library.lastPlayedPosition:resumePosition;long savedPosition=channel.kind==Playlist.Kind.TV?0:requestedPosition>=0?requestedPosition:previous.duration>0?previous.resume():legacyPosition;changeLibrary(()->{library.lastPlayed=tvAnchor!=null?tvAnchor.channel:channel;library.lastPlayedPosition=savedPosition;});CastSession session=connectedCast();playbackPanel.setTitle(channel.name);showVideoPanel(true);if(session==null)playbackPanel.hideControls();status.setVisibility(View.GONE);hideFullscreenSystemBars();
   if(session!=null && session.isConnected() && session.getRemoteMediaClient()!=null) {
    video.setPlayer(null);
+   playbackPanel.expectCastMedia(channel.url);
    openCastVideo(channel.name);
    if(player!=null){player.stop();player.clearMediaItems();}
    watchRemote();

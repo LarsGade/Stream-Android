@@ -31,6 +31,7 @@ public final class PlaybackPanel extends FrameLayout {
  private final LinearLayout fullscreenCast;
  private final ImageView fullscreenCover;
  private final CastingStatus fullscreenCastingStatus;
+ private String expectedCastMedia;
  private final PlaybackCoverState fullscreenCoverState=new PlaybackCoverState();
  private final androidx.media3.ui.SubtitleView externalCues;
  private SrtSubtitles externalSubtitle;
@@ -383,6 +384,10 @@ public final class PlaybackPanel extends FrameLayout {
   if(fullscreenCast.getPaddingBottom()!=bottom)
    fullscreenCast.setPadding(dp(48),dp(52),dp(48),bottom);
  }
+ void expectCastMedia(String key){
+  expectedCastMedia=key;
+  fullscreenCoverState.clear();
+ }
  private void updateCastingArtwork(){
   CastSession session=actions.castSession();
   boolean casting=session!=null;
@@ -390,16 +395,24 @@ public final class PlaybackPanel extends FrameLayout {
   fullscreenCast.setVisibility(casting&&fullscreenMode?VISIBLE:GONE);
   fullscreenCastingStatus.show(casting&&fullscreenMode);
   if(casting&&fullscreenMode)positionCastingStatus();
-  if(!casting||!fullscreenMode)return;
-  var remote=session.getRemoteMediaClient();
+  if(!casting){
+   expectedCastMedia=null;
+   fullscreenCoverState.clear();
+   return;
+  }
+  if(!fullscreenMode)return;
+  String activeKey=CastPlayback.historyKey(getContext());
+  if(expectedCastMedia!=null&&expectedCastMedia.equals(activeKey))expectedCastMedia=null;
+  boolean waiting=expectedCastMedia!=null;
+  var remote=waiting?null:session.getRemoteMediaClient();
   var media=remote==null?null:remote.getMediaInfo();
   var metadata=media==null?null:media.getMetadata();
-  Object cover=CastPlayback.phoneArtwork(getContext());
+  Object cover=waiting?null:CastPlayback.phoneArtwork(getContext());
   if(cover==null&&metadata!=null&&!metadata.getImages().isEmpty())cover=metadata.getImages().get(0).getUrl();
   if(cover==null)cover=actions.castCover();
   int fallback=R.drawable.ic_video;
-  String key=media==null?"":media.getContentId();
-  FavoriteLists.Item item=CastPlayback.downloadItem(getContext());
+  String key=waiting?expectedCastMedia:activeKey;
+  FavoriteLists.Item item=waiting?null:CastPlayback.downloadItem(getContext());
   if(item!=null&&item.file!=null&&!item.file.podcastCoverKey.isEmpty()){
    cover=PodcastFolderCovers.playbackCover(getContext(),item.file);
    key=PodcastFolderCovers.playbackCoverIdentity(getContext(),item.file);
