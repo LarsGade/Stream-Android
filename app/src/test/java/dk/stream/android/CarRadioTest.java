@@ -24,6 +24,20 @@ public class CarRadioTest {
   catalog=new CarRadioCatalog(context,new LibraryPersistence(){public Library load(){return library;}public void save(Library value){}},new RadioBrowser(Arrays.asList(server.url("/"))));callback=new CarRadioCallback(catalog);
  }
  @After public void close() throws Exception {callback.close();server.shutdown();}
+ @Test public void hidingListRecentsKeepsMusicFavoritesInAndroidAuto()throws Exception{
+  LocalMedia favorite=new LocalMedia("content://test/song","Favorite.mp3","audio/mpeg",false);
+  FavoriteLists.assignHome(library,FavoriteLists.of(favorite),"Musik");
+  library.showListRecents=false;
+  String recent=AndroidAutoPages.MUSIC+"-all";
+  assertTrue(catalog.children(recent,0,20).isEmpty());
+  var visible=catalog.children(AndroidAutoPages.MUSIC_MENU,0,20);
+  assertEquals(1,visible.size());
+  assertEquals("Favorite",visible.get(0).mediaMetadata.title.toString());
+
+  library.showListRecents=true;
+  library.setAndroidAutoPageFavorites(AndroidAutoPages.MUSIC,true);
+  assertEquals(recent,catalog.children(AndroidAutoPages.MUSIC_MENU,0,20).get(0).mediaId);
+ }
  @Test public void pageRowsRequestListLayoutWithoutPlaybackLabels()throws Exception{
   for(MediaItem item:catalog.children(AndroidAutoPages.ROOT,0,20)){
    MediaMetadata page=item.mediaMetadata;

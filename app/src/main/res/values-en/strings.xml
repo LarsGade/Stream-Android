@@ -137,6 +137,7 @@
   <string name="reset_history">"Reset listened/watched"</string>
   <string name="home_buttons">"Home buttons"</string>
   <string name="daily_guide_update">"Update TV guide daily"</string>
+  <string name="show_list_recents">Show recent</string>
   <string name="previous_action">"Previous"</string>
   <string name="next_action">"Next"</string>
   <string name="tv_backup_lists">"TV backup lists"</string>

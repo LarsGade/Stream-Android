@@ -113,6 +113,7 @@
 <string name="reset_history">Nulstil lyttede/sete</string>
  <string name="home_buttons">Forsideknapper</string>
  <string name="daily_guide_update">Opdatér TV-Guide hver dag</string>
+  <string name="show_list_recents">Vis seneste</string>
  <string name="previous_action">Forrige</string>
  <string name="next_action">Næste</string>
 <string name="tv_backup_lists">TV backup-lister</string><string name="tv_backup_next">Skift til næste TV-backup med samme kanalnavn</string> <string name="record_tv">Optag TV</string>

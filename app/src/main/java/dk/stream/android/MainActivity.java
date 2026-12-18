@@ -619,6 +619,16 @@ public final class MainActivity extends AppCompatActivity {
   AppCompatCheckBox keepScreen=new AppCompatCheckBox(this);keepScreen.setText(R.string.keep_screen_on_fullscreen);keepScreen.setChecked(library.keepScreenOnFullscreen);keepScreen.setPadding(0,dp(12),0,dp(12));settingsContent.addView(keepScreen);boolean[] revertingScreen={false};keepScreen.setOnCheckedChangeListener((button,checked)->{if(revertingScreen[0])return;if(!changeLibrary(()->library.keepScreenOnFullscreen=checked)){revertingScreen[0]=true;keepScreen.setChecked(library.keepScreenOnFullscreen);revertingScreen[0]=false;}FullscreenScreenAwake.apply(getWindow(),fullscreen&&!pipLayout&&library.keepScreenOnFullscreen);});
   playbackPreference(settingsContent,R.string.mini_player,true);
   AppCompatCheckBox dailyGuide=new AppCompatCheckBox(this);dailyGuide.setText(R.string.daily_guide_update);dailyGuide.setChecked(library.dailyGuideUpdate);dailyGuide.setPadding(0,dp(12),0,dp(12));settingsContent.addView(dailyGuide);boolean[] revertingGuide={false};dailyGuide.setOnCheckedChangeListener((button,checked)->{if(revertingGuide[0])return;if(!changeLibrary(()->library.dailyGuideUpdate=checked)){revertingGuide[0]=true;dailyGuide.setChecked(library.dailyGuideUpdate);revertingGuide[0]=false;}});
+  AppCompatCheckBox listRecents=new AppCompatCheckBox(this);
+  listRecents.setText(R.string.show_list_recents);
+  listRecents.setChecked(library.showListRecents);
+  listRecents.setPadding(0,dp(12),0,dp(12));
+  settingsContent.addView(listRecents);
+  listRecents.setOnCheckedChangeListener((button,checked)->{
+   if(checked==library.showListRecents)return;
+   if(changeLibrary(()->library.showListRecents=checked))RadioPlaybackService.refreshCarMusicRecents();
+   else listRecents.setChecked(library.showListRecents);
+  });
   button(R.string.home_buttons,settingsContent,()->{drawer.closeDrawer(androidx.core.view.GravityCompat.START);showHomeButtons();});
   button(R.string.tv_backup_lists,settingsContent,()->{drawer.closeDrawer(androidx.core.view.GravityCompat.START);showTvBackupLists();});
   Button languageButton=new Button(this);languageButton.setText("Sprog/Language");settingsContent.addView(languageButton);languageButton.setOnClickListener(view->{int[] selected={AppLanguage.saved(this).equals("en")?1:0};new AlertDialog.Builder(this).setTitle("Sprog/Language").setSingleChoiceItems(UiText.labels(new String[]{"Dansk","English"}),selected[0],(dialog,index)->selected[0]=index).setNegativeButton(android.R.string.cancel,null).setPositiveButton(R.string.save,(dialog,which)->{String code=selected[0]==1?"en":"da";if(changeLibrary(()->library.appLanguage=code)){AppLanguage.choose(this,code);PlaybackNotices.rename(this);RadioWidgetProvider.refresh(this);PageWidgetProvider.refresh(this);RadioPlaybackService.refreshCarStartPage();recreate();}}).show();});

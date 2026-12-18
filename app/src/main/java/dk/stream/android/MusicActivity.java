@@ -118,6 +118,7 @@ public final class MusicActivity extends AppCompatActivity {
  }
  private String markedTrack="";private boolean markedPlaying;
  private List<SaavnSong> recentSongs(){
+  if(!library.showListRecents)return Collections.emptyList();
   SaavnMusic.load(this);
   List<SaavnSong> songs=new ArrayList<>();
   for(LocalMedia file:RecentPlayback.read(this,true)){

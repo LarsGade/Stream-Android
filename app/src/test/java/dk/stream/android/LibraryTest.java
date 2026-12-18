@@ -4,6 +4,17 @@ import static org.junit.Assert.*;
 import java.util.*;
 
 public class LibraryTest {
+ @Test public void listRecentsDefaultToVisibleAndAreIndependentOfHome()throws Exception{
+  org.json.JSONObject saved=new org.json.JSONObject(new Library().toJson());
+  saved.remove("showListRecents");
+  saved.put("showHomeRecents",true);
+  Library legacy=Library.fromJson(saved.toString());
+  assertTrue(legacy.showListRecents);
+  legacy.showListRecents=false;
+  Library restored=Library.fromJson(legacy.toJson());
+  assertFalse(restored.showListRecents);
+  assertTrue(restored.showHomeRecents);
+ }
  @Test public void favoriteTabsOnlyExistForPopulatedLists(){
   Library l=new Library();for(int i=0;i<4;i++)assertFalse(l.hasFavoriteTab(i));assertEquals(-1,l.availableFavoriteTab(3));
   LocalMedia image=new LocalMedia("content://photos/1","photo.jpg","image/jpeg",false);l.toggleLocalFavorite(image);assertTrue(l.hasFavoriteTab(2));assertEquals(2,l.availableFavoriteTab(0));

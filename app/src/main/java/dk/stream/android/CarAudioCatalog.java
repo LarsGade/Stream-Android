@@ -37,7 +37,7 @@ final class CarAudioCatalog {
   boolean podcastFavorites=PODCAST.equals(parent)||parent.startsWith(PODCAST_FAVORITE_FOLDER);
   if(parent.startsWith(MUSIC_ARTISTS)||parent.startsWith(MUSIC_ALBUMS))return musicFolder(parent,library);
   if((PODCAST+"-all").equals(parent))files.addAll(podcastSources(library));
-  else if((MUSIC+"-all").equals(parent))return recentMusic();
+  else if((MUSIC+"-all").equals(parent))return library.showListRecents?recentMusic():Collections.emptyList();
   else if(PODCAST.equals(parent)||MUSIC.equals(parent)||AndroidAutoPages.FAVORITES.equals(parent)){
    for(FavoriteLists.Item item:FavoriteLists.items(library,AndroidAutoPages.FAVORITES.equals(parent)?"Radio":MUSIC.equals(parent)?"Musik":"Podcast"))
     if(item.file!=null&&accepts(item.file))files.add(item.file);

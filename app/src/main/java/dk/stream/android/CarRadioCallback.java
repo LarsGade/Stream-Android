@@ -49,12 +49,13 @@ public final class CarRadioCallback implements MediaLibrarySession.Callback {
  void musicRecentsChanged(MediaLibrarySession session){
   if(session==null||worker.isShutdown())return;
   worker.submit(()->{try{
-   int count=RecentPlayback.read(catalog.context(),true).size();
-   boolean showRecent=!catalog.musicShowsFavorites();
+   String recent=AndroidAutoPages.MUSIC+"-all";
+   int count=catalog.children(recent,0,Integer.MAX_VALUE).size();
+   int menuCount=catalog.children(AndroidAutoPages.MUSIC_MENU,0,Integer.MAX_VALUE).size();
    androidx.core.content.ContextCompat.getMainExecutor(catalog.context()).execute(()->{
     if(closed)return;
-    session.notifyChildrenChanged(AndroidAutoPages.MUSIC+"-all",count,null);
-    if(showRecent)session.notifyChildrenChanged(AndroidAutoPages.MUSIC_MENU,count+1,null);
+    session.notifyChildrenChanged(recent,count,null);
+    session.notifyChildrenChanged(AndroidAutoPages.MUSIC_MENU,menuCount,null);
    });
   }catch(Exception unavailable){}});
  }

@@ -35,7 +35,6 @@ public final class CarRadioCatalog {
  private List<RadioStation> danish() throws Exception {return remember(readCache(context));}
  private List<RadioStation> remember(List<RadioStation> stations) {for(RadioStation station:stations) known.put(PREFIX+station.id,station);return stations;}
  Context context(){return context;}
- boolean musicShowsFavorites()throws Exception{return store.load().androidAutoShowsFavorites(AndroidAutoPages.MUSIC);}
  MediaItem resumeRadio(RadioStation station){remember(Collections.singletonList(station));return item(station,true);}
  List<MediaItem> radioQueue(MediaItem selected) throws Exception {
   List<RadioStation> stations=favorites();
@@ -74,10 +73,10 @@ public final class CarRadioCatalog {
   else if(AndroidAutoPages.RADIO_MENU.equals(parent))items.addAll(children(FAVORITES,0,Integer.MAX_VALUE));
   else if(AndroidAutoPages.PODCAST_MENU.equals(parent))items.addAll(children(AndroidAutoPages.PODCAST,0,Integer.MAX_VALUE));
   else if(AndroidAutoPages.MUSIC_MENU.equals(parent)){
-   boolean favorites=library.androidAutoShowsFavorites(AndroidAutoPages.MUSIC);
+   boolean favorites=!library.showListRecents||library.androidAutoShowsFavorites(AndroidAutoPages.MUSIC);
    String current=AndroidAutoPages.view(AndroidAutoPages.MUSIC,favorites);
    String alternate=AndroidAutoPages.view(AndroidAutoPages.MUSIC,!favorites);
-   items.add(folder(alternate,AndroidAutoPages.browseLabel(alternate)));
+   if(library.showListRecents)items.add(folder(alternate,AndroidAutoPages.browseLabel(alternate)));
    items.addAll(children(current,0,Integer.MAX_VALUE));
   }
   else if(AndroidAutoPages.PODCAST.equals(parent)||AndroidAutoPages.MUSIC.equals(parent)||(AndroidAutoPages.MUSIC+"-all").equals(parent)||(AndroidAutoPages.PODCAST+"-all").equals(parent)||parent.startsWith(CarAudioCatalog.FOLDER))items.addAll(audio.children(parent));
