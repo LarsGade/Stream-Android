@@ -13,6 +13,17 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=28)
 public class FullscreenOutputButtonsTest {
+ @Test public void castMediaCardDisplaysCurrentContentMetadata(){
+  var cast=new com.google.android.gms.cast.MediaMetadata(com.google.android.gms.cast.MediaMetadata.MEDIA_TYPE_MUSIC_TRACK);
+  cast.putString(com.google.android.gms.cast.MediaMetadata.KEY_ARTIST,"L.O.C.");
+  cast.putString(com.google.android.gms.cast.MediaMetadata.KEY_SUBTITLE,PlaybackText.SOURCE);
+  var metadata=CastMediaNotice.mediaMetadata("Momentet",CastMediaNotice.description(cast),
+   "https://example.com/cover.jpg",232000);
+  assertEquals("Momentet",metadata.getDescription().getTitle().toString());
+  assertEquals("L.O.C.",metadata.getDescription().getSubtitle().toString());
+  assertEquals("https://example.com/cover.jpg",metadata.getDescription().getIconUri().toString());
+  assertEquals(232000,metadata.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION));
+ }
  @Test public void castMediaCardAdvertisesOnlyUsableControls(){
   var context=RuntimeEnvironment.getApplication();
   var live=CastMediaNotice.playbackState(context,true,false,false,false,false,0);

@@ -67,19 +67,18 @@ public final class CastMediaNotice {
   Controls controls=Controls.read(context,remote);
   long position=Math.max(0,remote.getApproximateStreamPosition());
   String title=CastPlayback.title(context);
-  MediaMetadata.Builder metadata=new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,title);
-  if(controls.seek())metadata.putLong(MediaMetadata.METADATA_KEY_DURATION,remote.getStreamDuration());
   var castMetadata=remote.getMediaInfo().getMetadata();
-  if(castMetadata!=null&&!castMetadata.getImages().isEmpty())
-   metadata.putString(MediaMetadata.METADATA_KEY_ART_URI,castMetadata.getImages().get(0).getUrl().toString());
-  session.setMetadata(metadata.build());
+  String description=description(castMetadata);
+  String artwork=castMetadata==null||castMetadata.getImages().isEmpty()?""
+   :castMetadata.getImages().get(0).getUrl().toString();
+  session.setMetadata(mediaMetadata(title,description,artwork,controls.seek()?remote.getStreamDuration():0));
   session.setPlaybackState(playbackState(context,controls.playing(),remote.isBuffering(),
    controls.seek(),controls.previous(),controls.next(),position));
   if(!session.isActive())session.setActive(true);
 
   Notification.Builder builder=Build.VERSION.SDK_INT>=26?new Notification.Builder(context,CHANNEL):new Notification.Builder(context);
   builder.setSmallIcon(R.drawable.brand_icon).setContentTitle(title).setSubText(UiText.text("Casting"))
-   .setContentIntent(PlaybackNotices.open(context,92)).setVisibility(Notification.VISIBILITY_PUBLIC)
+   .setContentText(description).setContentIntent(PlaybackNotices.open(context,92)).setVisibility(Notification.VISIBILITY_PUBLIC)
    .setOnlyAlertOnce(true).setOngoing(controls.playing()).setShowWhen(false);
   List<Integer> compact=new ArrayList<>(3);
   int index=0;
@@ -106,6 +105,29 @@ public final class CastMediaNotice {
   builder.setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken())
    .setShowActionsInCompactView(compact.stream().mapToInt(Integer::intValue).toArray()));
   manager.notify(ID,builder.build());
+ }
+
+ static String description(com.google.android.gms.cast.MediaMetadata metadata){
+  if(metadata==null)return "";
+  for(String key:List.of("programmeTitle",com.google.android.gms.cast.MediaMetadata.KEY_ARTIST,
+    com.google.android.gms.cast.MediaMetadata.KEY_SUBTITLE,com.google.android.gms.cast.MediaMetadata.KEY_SERIES_TITLE)){
+   String value=metadata.getString(key);
+   if(value!=null&&!value.trim().isEmpty()&&!value.equals(PlaybackText.SOURCE)
+     &&!value.equals(UiText.text(PlaybackText.SOURCE)))return value;
+  }
+  return "";
+ }
+
+ static MediaMetadata mediaMetadata(String title,String description,String artwork,long duration){
+  MediaMetadata.Builder metadata=new MediaMetadata.Builder()
+   .putString(MediaMetadata.METADATA_KEY_TITLE,title)
+   .putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE,title);
+  if(!description.isEmpty())metadata.putString(MediaMetadata.METADATA_KEY_ARTIST,description)
+   .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE,description);
+  if(!artwork.isEmpty())metadata.putString(MediaMetadata.METADATA_KEY_ART_URI,artwork)
+   .putString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI,artwork);
+  if(duration>0)metadata.putLong(MediaMetadata.METADATA_KEY_DURATION,duration);
+  return metadata.build();
  }
 
  static PlaybackState playbackState(Context context,boolean playing,boolean buffering,boolean seek,
