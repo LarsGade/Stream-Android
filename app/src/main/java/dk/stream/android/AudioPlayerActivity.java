@@ -100,7 +100,7 @@ public final class AudioPlayerActivity extends AppCompatActivity {
    public void onStartTrackingTouch(SeekBar bar){tracking=true;}public void onStopTrackingTouch(SeekBar bar){tracking=false;}
   });
   controlBar=new FrameLayout(this);int controlHeight=Math.round(64*getResources().getDisplayMetrics().density);root.addView(controlBar,new LinearLayout.LayoutParams(-1,controlHeight));
-  LinearLayout controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER);controlBar.addView(controls,new FrameLayout.LayoutParams(-2,-1,Gravity.CENTER));
+  LinearLayout controls=new PlaybackControlRow(this);controls.setGravity(Gravity.CENTER);controlBar.addView(controls,new FrameLayout.LayoutParams(-2,-1,Gravity.CENTER));
   mute=icon(controls,R.drawable.ic_volume,getString(R.string.mute_action));
   mute.setOnClickListener(view->{PlaybackMute.toggle(this,CastPlayback.session(this));refresh();});
   shuffle=icon(controls,R.drawable.ic_music_shuffle,"Bland rækkefølgen");shuffle.setOnClickListener(view->{MusicTransport.toggleShuffle(player());refresh();});
@@ -109,7 +109,6 @@ public final class AudioPlayerActivity extends AppCompatActivity {
   forward=icon(controls,R.drawable.ic_transport_forward_10,getString(R.string.seek_forward_10));forward.setOnClickListener(view->seekTen(1));next=icon(controls,R.drawable.ic_transport_next,"Næste");next.setOnClickListener(view->move(1));
   repeat=icon(controls,R.drawable.ic_transport_music_repeat,"Gentag");
   repeat.setOnClickListener(view->{MusicTransport.toggleRepeat(player());refresh();});
-  controls.addView(new Space(this));
   controls.setGravity(Gravity.CENTER_VERTICAL);
   int diameter=Math.round(56*getResources().getDisplayMetrics().density);
   int padding=diameter/4;
@@ -120,6 +119,7 @@ public final class AudioPlayerActivity extends AppCompatActivity {
   toggle.setPadding(padding,padding,padding,padding);
   for(int index=0;index<controls.getChildCount();index++){
    View button=controls.getChildAt(index);
+   if(button!=toggle&&button instanceof ImageButton icon)PlaybackControlIcon.apply(icon);
    button.setLayoutParams(button==toggle?new LinearLayout.LayoutParams(diameter,diameter):
     new LinearLayout.LayoutParams(0,diameter,1));
   }
@@ -132,8 +132,6 @@ public final class AudioPlayerActivity extends AppCompatActivity {
   button.setContentDescription(UiText.text(description));
   button.setBackgroundColor(Color.TRANSPARENT);
   PlaybackPressFeedback.apply(button);
-  int padding=Math.round(7*getResources().getDisplayMetrics().density);
-  button.setPadding(padding,padding,padding,padding);
   button.setScaleType(ImageView.ScaleType.FIT_CENTER);
   parent.addView(button);
   return button;

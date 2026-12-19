@@ -34,7 +34,6 @@ final class FolderBrowseHeading extends LinearLayout {
   title.setTextColor(Color.WHITE);
   title.setTextSize(18);
   title.setTypeface(null,Typeface.BOLD);
-  BrowsePath.fit(title,18);
   int iconSize=Math.round(24*density);
   if(showArtwork){
    artwork=new ImageView(context);
@@ -51,7 +50,7 @@ final class FolderBrowseHeading extends LinearLayout {
    title.setCompoundDrawablePadding(MediaListStyle.iconGap(title));
   }
   androidx.core.view.ViewCompat.setAccessibilityHeading(title,true);
-  addView(title,new LayoutParams(0,-2,1));
+  addView(BrowsePath.scrollable(title),new LayoutParams(0,-2,1));
   setVisibility(GONE);
  }
 

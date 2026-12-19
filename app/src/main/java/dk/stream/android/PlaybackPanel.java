@@ -126,7 +126,6 @@ public final class PlaybackPanel extends FrameLayout {
   forward=button(buttons,R.drawable.ic_forward_10,R.string.seek_forward_10,()->skip(1));
   fullscreen=button(buttons,R.drawable.ic_fullscreen,R.string.fullscreen_action,actions::toggleFullscreen);
   audioMode=button(buttons,R.drawable.ic_transport_video,R.string.video_audio_only,actions::toggleVideoPicture);
-  audioMode.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
   audioMode.setVisibility(GONE);
   progress=new LinearLayout(context);progress.setGravity(Gravity.CENTER_VERTICAL);progress.setPadding(dp(8),0,dp(8),0);controls.addView(progress,new LinearLayout.LayoutParams(-1,dp(44)));
   time=new TextView(context);time.setTextColor(Color.LTGRAY);time.setTextSize(11);progress.addView(time);
@@ -137,6 +136,7 @@ public final class PlaybackPanel extends FrameLayout {
    public void onStopTrackingTouch(SeekBar bar) {tracking=false;scheduleHide();}
   });
   settings=new ImageButton(context);settings.setImageResource(R.drawable.ic_settings);settings.setImageTintList(android.content.res.ColorStateList.valueOf(Color.LTGRAY));settings.setBackgroundColor(Color.TRANSPARENT);PlaybackPressFeedback.apply(settings);settings.setContentDescription(context.getString(R.string.player_settings));settings.setPadding(dp(8),dp(8),dp(8),dp(8));buttons.addView(settings,new LinearLayout.LayoutParams(0,dp(44)));settings.setOnClickListener(this::showSettings);
+  for(ImageButton control:videoButtons())if(control!=play)PlaybackControlIcon.apply(control);
   addView(controls,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
   controls.addOnLayoutChangeListener((view,left,top,right,bottom,oldLeft,oldTop,oldRight,oldBottom)->
    positionCastingStatus());
@@ -217,7 +217,6 @@ public final class PlaybackPanel extends FrameLayout {
   }
   int side=Math.max(before,after);
   int slot=Math.min(maxWidth,available/(side*2+1));
-  row.setPaddingRelative((side-before)*slot,0,(side-after)*slot,0);
   return slot;
  }
  private int dp(int value) {return Math.round(value*getResources().getDisplayMetrics().density);}
@@ -461,7 +460,7 @@ public final class PlaybackPanel extends FrameLayout {
   }
  }
 
- final class CardControls extends LinearLayout {
+ final class CardControls extends PlaybackControlRow {
   private final java.util.List<ImageButton> sources=videoButtons();
   private final java.util.List<ImageButton> copies=new java.util.ArrayList<>();
   private final android.graphics.drawable.Drawable[] originals=new android.graphics.drawable.Drawable[sources.size()];
@@ -470,7 +469,8 @@ public final class PlaybackPanel extends FrameLayout {
    setGravity(Gravity.CENTER);
    for(ImageButton source:sources){
     ImageButton copy=new ImageButton(context);
-    copy.setScaleType(source==audioMode?ImageView.ScaleType.CENTER_INSIDE:ImageView.ScaleType.FIT_CENTER);
+    if(source==play)copy.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    else PlaybackControlIcon.apply(copy);
     copy.setBackground(source==play?context.getDrawable(R.drawable.widget_queue_play_background):null);
     PlaybackPressFeedback.apply(copy);
     copy.setOnClickListener(view->{
@@ -526,35 +526,16 @@ public final class PlaybackPanel extends FrameLayout {
    int size=Math.min(dp(44),MeasureSpec.getSize(widthSpec)/(side*2+1));
    for(int i=0;i<getChildCount();i++){
     View child=getChildAt(i);
-    View source=sources.get(copies.indexOf(child));
-    float padding=source==play?0.25f:source==rewind||source==forward?0.13f:0.20f;
-    int pad=Math.round(size*padding);
-    child.setPadding(pad,pad,pad,pad);
+    if(i==primary){
+     int pad=Math.round(size*0.25f);
+     child.setPadding(pad,pad,pad,pad);
+    }
     LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)child.getLayoutParams();
     lp.width=size;lp.height=size;
    }
    super.onMeasure(widthSpec,heightSpec);
   }
-  @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom){
-   int primary=primaryIndex();
-   int before=visibleButtons(0,primary),after=visibleButtons(primary+1,getChildCount());
-   int width=right-left,height=bottom-top;
-   float center=width/2f;
-   float span=(width-getChildAt(primary).getMeasuredWidth())/2f;
-   int remaining=before,next=0;
-   for(int i=0;i<getChildCount();i++){
-    View child=getChildAt(i);
-    if(child.getVisibility()==GONE)continue;
-    float x=center;
-    // Spread each side independently while keeping the primary control centered.
-    if(i<primary)x-=span*remaining--/before;
-    else if(i>primary)x+=span*++next/after;
-    if(getLayoutDirection()==LAYOUT_DIRECTION_RTL)x=width-x;
-    int childWidth=child.getMeasuredWidth(),childHeight=child.getMeasuredHeight();
-    int x0=Math.round(x-childWidth/2f),y0=(height-childHeight)/2;
-    child.layout(x0,y0,x0+childWidth,y0+childHeight);
-   }
-  }
+
  }
  public void refresh() {
   String currentProgramme=actions.programme();

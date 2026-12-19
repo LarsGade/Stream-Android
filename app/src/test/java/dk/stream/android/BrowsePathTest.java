@@ -3,6 +3,7 @@ package dk.stream.android;
 import android.text.Spanned;
 import android.text.TextPaint;
 import android.text.style.ClickableSpan;
+import android.view.View.MeasureSpec;
 import androidx.appcompat.widget.AppCompatTextView;
 import java.util.List;
 import okhttp3.HttpUrl;
@@ -26,11 +27,18 @@ public class BrowsePathTest {
 
  @Test public void showsTheSeasonInASingleLineAndLinksBackToTheSeries(){
   AppCompatTextView label=new AppCompatTextView(RuntimeEnvironment.getApplication());
-  BrowsePath.fit(label,18);
+  label.setTextSize(18);
+  var scroller=BrowsePath.scrollable(label);
   int[] destination={-1};
   BrowsePath.show(label,List.of("The King of Queens","Sæson 1"),index->destination[0]=index);
   assertEquals(1,label.getMaxLines());
-  assertEquals(18,label.getAutoSizeMaxTextSize());
+  assertEquals(18f,label.getTextSize(),0.01f);
+  scroller.measure(MeasureSpec.makeMeasureSpec(16,MeasureSpec.EXACTLY),
+   MeasureSpec.makeMeasureSpec(100,MeasureSpec.AT_MOST));
+  scroller.layout(0,0,scroller.getMeasuredWidth(),scroller.getMeasuredHeight());
+  assertTrue(label.getWidth()>scroller.getWidth());
+  scroller.scrollTo(label.getWidth(),0);
+  assertTrue(scroller.getScrollX()>0);
   Spanned text=(Spanned)label.getText();
   assertEquals("/The King of Queens/Sæson 1/",text.toString());
   ClickableSpan[] links=text.getSpans(0,text.length(),ClickableSpan.class);

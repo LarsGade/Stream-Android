@@ -823,23 +823,31 @@ public class MainActivityTest {
   assertTrue(control(card,R.string.play_action).getMeasuredWidth()<=44*activity.getResources().getDisplayMetrics().density);
   card.layout(0,0,card.getMeasuredWidth(),card.getMeasuredHeight());
   View play=control(card,R.string.play_action);
-  assertTrue(Math.abs(card.getWidth()-play.getLeft()-play.getRight())<=1);
   int left=0,right=0;
   for(int i=0;i<card.getChildCount();i++){
    View button=card.getChildAt(i);
    if(button==play||button.getVisibility()!=View.VISIBLE)continue;
+   int iconSize=Math.round(24*activity.getResources().getDisplayMetrics().density);
+   assertEquals(Math.min(iconSize,button.getWidth()),
+    button.getWidth()-button.getPaddingLeft()-button.getPaddingRight());
+   assertEquals(Math.min(iconSize,button.getHeight()),
+    button.getHeight()-button.getPaddingTop()-button.getPaddingBottom());
    if(button.getLeft()<play.getLeft())left++;else right++;
   }
   assertTrue(Math.abs(left-right)<=1);
-  View first=null,last=null;
+  int previousCenter=-1,spacing=0;
   for(int i=0;i<card.getChildCount();i++){
    View button=card.getChildAt(i);
    if(button.getVisibility()!=View.VISIBLE)continue;
-   if(first==null)first=button;
-   last=button;
+   int center=(button.getLeft()+button.getRight())/2;
+   if(previousCenter>=0){
+    int gap=center-previousCenter;
+    if(spacing==0)spacing=gap;
+    else assertEquals(spacing,gap,1);
+   }
+   previousCenter=center;
   }
-  assertEquals(0,first.getLeft());
-  assertEquals(card.getWidth(),last.getRight());
+  assertTrue(spacing>0);
  }
  @Test public void tappingFullscreenCastCoverShowsPlaybackControls(){
   PlaybackPanel panel=ReflectionHelpers.getField(activity,"playbackPanel");

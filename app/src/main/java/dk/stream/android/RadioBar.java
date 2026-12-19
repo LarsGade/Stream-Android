@@ -30,7 +30,6 @@ public final class RadioBar extends SwipePlaybackBar {
  private final ImageButton mute,toggle,previous,next,shuffle,repeat,rewind,forward,showVideo;
  private final SeekBar timeline;
  private final LinearLayout audioControls;
- private final Space muteSpacing;
  private final PlaybackPanel.CardControls videoControls;
  private final LinearLayout times;
  private final TextView elapsed,total;
@@ -135,7 +134,7 @@ public final class RadioBar extends SwipePlaybackBar {
   times.addView(total,new LayoutParams(-2,-2));
   addView(times,new LayoutParams(-1,-2));
 
-  LinearLayout controls=new LinearLayout(context);
+  LinearLayout controls=new PlaybackControlRow(context);
   controls.setGravity(Gravity.CENTER);
   addView(controls,new LayoutParams(-1,-2));
   mute=button(controls,R.drawable.ic_volume,context.getString(R.string.mute_action),
@@ -149,10 +148,7 @@ public final class RadioBar extends SwipePlaybackBar {
   repeat=button(controls,R.drawable.ic_transport_music_repeat,"Gentag",()->MusicTransport.toggleRepeat(localPlayer()),false);
   showVideo=button(controls,R.drawable.ic_transport_video,context.getString(R.string.video_show_picture),
    ()->{if(video!=null)video.showVideo();},false);
-  showVideo.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
   showVideo.setVisibility(GONE);
-  muteSpacing=new Space(context);
-  controls.addView(muteSpacing,new LayoutParams(0,1,1));
   audioControls=controls;
   PlaybackPanel panel=video==null?null:video.panel();
   videoControls=panel==null||fullPlayer?null:panel.new CardControls(context,this::open,this::transport);
@@ -212,8 +208,8 @@ public final class RadioBar extends SwipePlaybackBar {
    button.setScaleY(0.95f);
   }else PlaybackPressFeedback.apply(button);
   button.setScaleType(ImageView.ScaleType.FIT_CENTER);
-  int padding=dp(primary?14:7);
-  button.setPadding(padding,padding,padding,padding);
+  if(primary)button.setPadding(dp(14),dp(14),dp(14),dp(14));
+  else PlaybackControlIcon.apply(button);
   button.setOnClickListener(view->{action.run();refresh();});
   row.addView(button,new LayoutParams(primary?dp(56):0,dp(56),primary?0:1));
   return button;
@@ -396,7 +392,6 @@ public final class RadioBar extends SwipePlaybackBar {
   RemoteMediaClient remote=remote();
   Player player=remote==null?localPlayer():null;
   mute.setVisibility(picture?GONE:VISIBLE);
-  muteSpacing.setVisibility(showVideo.getVisibility()==VISIBLE?GONE:mute.getVisibility());
   if(!picture)PlaybackMute.update(mute,CastPlayback.session(getContext()));
   boolean showAudio=!videoContent&&!picture;
   boolean hasQueue=showAudio&&(station!=null||remote!=null||player!=null||parked!=null&&parked.file!=null);

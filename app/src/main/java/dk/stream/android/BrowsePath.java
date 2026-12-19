@@ -7,6 +7,7 @@ import android.text.method.LinkMovementMethod;
 import android.text.style.ClickableSpan;
 import android.util.TypedValue;
 import android.view.View;
+import android.widget.HorizontalScrollView;
 import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.widget.TextViewCompat;
@@ -23,6 +24,15 @@ final class BrowsePath {
   view.setHorizontallyScrolling(false);
   view.setEllipsize(TextUtils.TruncateAt.MIDDLE);
   TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(view,9,maxSize,1,TypedValue.COMPLEX_UNIT_SP);
+ }
+
+ static HorizontalScrollView scrollable(TextView view){
+  view.setSingleLine(true);
+  HorizontalScrollView scroller=new HorizontalScrollView(view.getContext());
+  scroller.setHorizontalScrollBarEnabled(false);
+  scroller.addView(view,new HorizontalScrollView.LayoutParams(
+   HorizontalScrollView.LayoutParams.WRAP_CONTENT,HorizontalScrollView.LayoutParams.WRAP_CONTENT));
+  return scroller;
  }
 
  static List<String> names(Iterable<LocalMedia> folders){
@@ -67,6 +77,8 @@ final class BrowsePath {
    }
   }
   if(navigable)path.append('/');
+  if(!TextUtils.equals(view.getText(),path)&&view.getParent() instanceof HorizontalScrollView scroller)
+   scroller.scrollTo(0,0);
   view.setText(path);
   view.setMovementMethod(navigable?LinkMovementMethod.getInstance():null);
   view.setOnLongClickListener(navigable?clicked->{
