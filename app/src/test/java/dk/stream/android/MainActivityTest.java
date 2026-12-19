@@ -714,6 +714,25 @@ public class MainActivityTest {
   assertFalse(ReflectionHelpers.<Boolean>getField(activity,"videoAudioOnly"));
  }
 
+ @Test public void fullscreenVideoShowsSeparateTimesBelowTimelineAndAboveButtons(){
+  PlaybackPanel panel=ReflectionHelpers.getField(activity,"playbackPanel");
+  LinearLayout controls=ReflectionHelpers.getField(panel,"controls");
+  LinearLayout progress=ReflectionHelpers.getField(panel,"progress");
+  View buttons=ReflectionHelpers.getField(panel,"buttons");
+  SeekBar timeline=ReflectionHelpers.getField(panel,"timeline");
+  PlaybackTimes times=ReflectionHelpers.getField(panel,"times");
+  panel.fullscreenLayout(true);
+  assertEquals(LinearLayout.VERTICAL,progress.getOrientation());
+  assertTrue(progress.indexOfChild(timeline)<progress.indexOfChild(times));
+  assertTrue(controls.indexOfChild(progress)<controls.indexOfChild(buttons));
+  times.update(2_920_000,3_876_000);
+  assertEquals(2,times.getChildCount());
+  assertEquals("48:40",((TextView)times.getChildAt(0)).getText().toString());
+  assertEquals("64:36",((TextView)times.getChildAt(1)).getText().toString());
+  panel.fullscreenLayout(false);
+  assertEquals(View.GONE,times.getVisibility());
+  assertTrue(controls.indexOfChild(buttons)<controls.indexOfChild(progress));
+ }
  @Test public void videoControlsHaveEvenSpacingAndSpreadOutInFullscreen(){
   startTestPlayback();
   PlaybackPanel panel=ReflectionHelpers.getField(activity,"playbackPanel");

@@ -59,6 +59,7 @@ public final class PlaybackPanel extends FrameLayout {
  private final ImageButton play,fullscreen,settings,back,rotate,rewind,forward,audioMode;
  private final SeekBar timeline;
  private final TextView title,programme,time;
+ private final PlaybackTimes times;
  private boolean liveWasPaused;private long liveBaseline=androidx.media3.common.C.TIME_UNSET;
  private final LinearLayout controls,outputs,progress;
  private final PlaybackControlRow buttons;
@@ -131,6 +132,9 @@ public final class PlaybackPanel extends FrameLayout {
   progress=new LinearLayout(context);progress.setGravity(Gravity.CENTER_VERTICAL);progress.setPadding(dp(8),0,dp(8),0);controls.addView(progress,new LinearLayout.LayoutParams(-1,dp(44)));
   time=new TextView(context);time.setTextColor(Color.LTGRAY);time.setTextSize(11);progress.addView(time);
   timeline=new SeekBar(context);timeline.setMax(1000);timeline.setProgressTintList(android.content.res.ColorStateList.valueOf(0xFF3686FF));timeline.setThumbTintList(android.content.res.ColorStateList.valueOf(0xFF3686FF));timeline.setContentDescription(context.getString(R.string.seek_position));progress.addView(timeline,new LinearLayout.LayoutParams(0,-1,1));
+  times=new PlaybackTimes(context);
+  times.setVisibility(GONE);
+  progress.addView(times,new LinearLayout.LayoutParams(-1,-2));
   timeline.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
    public void onProgressChanged(SeekBar bar,int value,boolean fromUser) {if(fromUser && duration()>0) seekTo(duration()*value/1000);}
    public void onStartTrackingTouch(SeekBar bar) {tracking=true;removeCallbacks(hideControls);}
@@ -217,6 +221,13 @@ public final class PlaybackPanel extends FrameLayout {
  public void hideControls() {removeCallbacks(hideControls);removeCallbacks(progressTick);controls.setVisibility(GONE);positionCastingStatus();back.setVisibility(GONE);rotate.setVisibility(GONE);video.hideController();}
  public void fullscreenLayout(boolean enabled) {
   fullscreenMode=enabled;outputs.setBackgroundColor(Color.TRANSPARENT);castOutput.setBackgroundColor(Color.TRANSPARENT);controls.setPadding(0,0,0,0);positionOutputs();
+  progress.setOrientation(enabled?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);
+  progress.getLayoutParams().height=enabled?LayoutParams.WRAP_CONTENT:dp(44);
+  timeline.setLayoutParams(enabled?new LinearLayout.LayoutParams(-1,dp(28)):
+   new LinearLayout.LayoutParams(0,-1,1));
+  time.setVisibility(enabled?GONE:VISIBLE);
+  times.setVisibility(enabled?VISIBLE:GONE);
+  controls.bringChildToFront(enabled?buttons:progress);
   video.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
   hideControls();requestLayout();refresh();
  }
@@ -339,7 +350,7 @@ public final class PlaybackPanel extends FrameLayout {
   if(session!=null && session.getRemoteMediaClient()!=null) session.getRemoteMediaClient().seek(target);
   else {Player player=playbackPlayer();if(player!=null)player.seekTo(target);}
  }
- private String clock(long ms) {long seconds=Math.max(0,ms/1000);return String.format(java.util.Locale.ROOT,"%d:%02d",seconds/60,seconds%60);}
+
  public boolean liveChannel(){CastSession session=actions.castSession();if(session!=null&&session.getRemoteMediaClient()!=null)return session.getRemoteMediaClient().getMediaInfo()==null?actions.liveChannel():session.getRemoteMediaClient().isLiveStream();Player player=video.getPlayer();return actions.liveChannel()||player!=null&&player.isCurrentMediaItemLive();}
  public boolean liveNow(){CastSession session=actions.castSession();if(session!=null&&session.getRemoteMediaClient()!=null)return session.getRemoteMediaClient().isLiveStream()&&session.getRemoteMediaClient().isPlaying()&&!needsLive();Player player=video.getPlayer();return liveChannel()&&player!=null&&player.isPlaying()&&!needsLive();}
  public void resetLive(){liveWasPaused=false;liveBaseline=androidx.media3.common.C.TIME_UNSET;}
@@ -359,11 +370,15 @@ public final class PlaybackPanel extends FrameLayout {
   refreshSeekButtons(isLive);
   distributeButtons(buttons,videoButtons(),play);
   boolean enabled=!isLive&&seekable();
-  progress.setVisibility(isLive?GONE:VISIBLE);
+  long duration=duration();
+  progress.setVisibility(isLive||fullscreenMode&&duration<=0?GONE:VISIBLE);
   if(isLive){time.setText("");return;}
   timeline.setEnabled(enabled);
-  if(!tracking) timeline.setProgress(duration()>0?(int)Math.min(1000,position()*1000/duration()):0);
-  time.setText(duration()>0?getContext().getString(R.string.playback_time,clock(position()),clock(duration())):"");
+  long position=position();
+  if(!tracking) timeline.setProgress(duration>0?(int)Math.min(1000,position*1000/duration):0);
+  if(fullscreenMode)times.update(position,duration);
+  else time.setText(duration>0?getContext().getString(R.string.playback_time,
+   PlaybackTimes.format(position),PlaybackTimes.format(duration)):"");
  }
  private void positionCastingStatus(){
   int bottom=controlsVisible()?Math.max(dp(64),controls.getHeight()+dp(12)):dp(64);

@@ -31,8 +31,8 @@ public final class RadioBar extends SwipePlaybackBar {
  private final SeekBar timeline;
  private final LinearLayout audioControls;
  private final PlaybackPanel.CardControls videoControls;
- private final LinearLayout times;
- private final TextView elapsed,total;
+ private final PlaybackTimes times;
+
  private final AudioPrevious audioPrevious=new AudioPrevious();
  private boolean tracking;
  private static final int BLUE=0xFF3686FF;
@@ -127,11 +127,7 @@ public final class RadioBar extends SwipePlaybackBar {
    public void onStopTrackingTouch(SeekBar bar){tracking=false;refresh();}
    public void onProgressChanged(SeekBar bar,int value,boolean user){if(user)seek(value);}
   });
-  times=new LinearLayout(context);
-  elapsed=clockLabel();
-  total=clockLabel();
-  times.addView(elapsed,new LayoutParams(0,-2,1));
-  times.addView(total,new LayoutParams(-2,-2));
+  times=new PlaybackTimes(context);
   addView(times,new LayoutParams(-1,-2));
 
   PlaybackControlRow controls=new PlaybackControlRow(context);
@@ -189,12 +185,6 @@ public final class RadioBar extends SwipePlaybackBar {
   background.setColor(color);
   background.setCornerRadius(dp(radius));
   return background;
- }
- private TextView clockLabel(){
-  TextView label=new TextView(getContext());
-  label.setTextSize(11);
-  label.setTextColor(0xFFAAAAAA);
-  return label;
  }
  private ImageButton button(LinearLayout row,int icon,String description,Runnable action,boolean primary){
   ImageButton button=primary?new ImageButton(getContext()):new PlaybackControlIcon(getContext());
@@ -366,7 +356,7 @@ public final class RadioBar extends SwipePlaybackBar {
   RemoteMediaClient remote=remote();
   if(remote!=null)remote.seek(new com.google.android.gms.cast.MediaSeekOptions.Builder().setPosition(position).build());
   else localPlayer().seekTo(position);
-  elapsed.setText(clock(position));
+  times.setElapsed(position);
  }
  private void refreshTimeline(){
   boolean hasDuration=progressDuration>0;
@@ -375,13 +365,8 @@ public final class RadioBar extends SwipePlaybackBar {
   timeline.setEnabled(seekable());
   if(hasDuration&&!tracking){
    timeline.setProgress((int)Math.min(1000,Math.max(0,progressPosition)*1000/progressDuration));
-   elapsed.setText(clock(progressPosition));
-   total.setText(clock(progressDuration));
+   times.update(progressPosition,progressDuration);
   }
- }
- private String clock(long millis){
-  long seconds=Math.max(0,millis/1000);
-  return String.format(java.util.Locale.ROOT,"%d:%02d",seconds/60,seconds%60);
  }
  private RadioStation adjacent(RadioStation station,int direction){
   return video==null||station==null?null:video.radioTarget(station.id,direction);
