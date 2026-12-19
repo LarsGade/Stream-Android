@@ -37,6 +37,23 @@ public class BluetoothPlaybackTest {
   return device;
  }
 
+ @Test public void aBriefProjectionNeverQualifiesForAutoplay(){
+  var looper=Shadows.shadowOf(Looper.getMainLooper());
+  AndroidAutoConnection.updateProjection(0);
+  try{
+   AndroidAutoConnection.updateProjection(2);
+   looper.idleFor(Duration.ofSeconds(2));
+   assertFalse(AndroidAutoConnection.stableProjection(3000));
+   AndroidAutoConnection.updateProjection(0);
+   looper.idleFor(Duration.ofSeconds(2));
+   assertFalse(AndroidAutoConnection.stableProjection(3000));
+
+   AndroidAutoConnection.updateProjection(2);
+   looper.idleFor(Duration.ofSeconds(3));
+   assertTrue(AndroidAutoConnection.stableProjection(3000));
+  }finally{AndroidAutoConnection.updateProjection(0);}
+ }
+
  @Test public void projectionDisconnectCancelsPendingRouteResumeAndPausesEvenWithTheSessionOpen(){
   Context context=RuntimeEnvironment.getApplication();
   ExoPlayer player=new ExoPlayer.Builder(context).build();

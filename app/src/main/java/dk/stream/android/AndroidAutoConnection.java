@@ -7,6 +7,7 @@ import android.content.IntentFilter;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import androidx.core.content.ContextCompat;
 import java.util.concurrent.Executors;
 
@@ -20,6 +21,7 @@ final class AndroidAutoConnection {
  private static Context application;
  private static int clients,generation;
  private static boolean projected,streamDetached;
+ private static long projectedSince=-1;
  private static final BroadcastReceiver receiver=new BroadcastReceiver(){
   @Override public void onReceive(Context context,Intent intent){readState();}
  };
@@ -37,6 +39,7 @@ final class AndroidAutoConnection {
   application.unregisterReceiver(receiver);
   application=null;
   projected=false;
+  projectedSince=-1;
   streamDetached=false;
  }
 
@@ -57,6 +60,10 @@ final class AndroidAutoConnection {
 
  static boolean projected(){return projected;}
 
+ static boolean stableProjection(long milliseconds){
+  return projected&&SystemClock.elapsedRealtime()-projectedSince>=milliseconds;
+ }
+
  static boolean available(){return projected||RadioPlaybackService.hasCarController();}
  static boolean streamDetached(){return streamDetached;}
 
@@ -70,9 +77,11 @@ final class AndroidAutoConnection {
  static void updateProjection(int state){
   if(state==2&&!projected){
    projected=true;
+   projectedSince=SystemClock.elapsedRealtime();
    RadioPlaybackService.phonePlaybackChanged();
-  }else if(state==0&&projected){
+  }else if(state!=2&&projected){
    projected=false;
+   projectedSince=-1;
    streamDetached=false;
    BluetoothPlayback.pauseForCarDisconnect();
    RadioPlaybackService.carOutputChanged();
