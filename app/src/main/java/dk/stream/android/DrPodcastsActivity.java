@@ -112,7 +112,7 @@ public final class DrPodcastsActivity extends VideoBrowseActivity {
   ViewCompat.setOnApplyWindowInsetsListener(page, (view, insets) -> {
    androidx.core.graphics.Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
     | WindowInsetsCompat.Type.displayCutout());
-   view.setPadding(bars.left + dp(16), bars.top + dp(8), bars.right + dp(16), bars.bottom + dp(8));
+   MediaListStyle.applyPagePadding(view, bars);
    return insets;
   });
 

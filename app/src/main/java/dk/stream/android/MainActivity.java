@@ -259,7 +259,7 @@ public final class MainActivity extends AppCompatActivity {
   });
   androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root,(view,insets)->{
    androidx.core.graphics.Insets bars=insets.getInsetsIgnoringVisibility(androidx.core.view.WindowInsetsCompat.Type.systemBars()|androidx.core.view.WindowInsetsCompat.Type.displayCutout());
-   view.setPadding(bars.left+dp(12),bars.top+dp(8),bars.right+dp(12),bars.bottom+dp(8));return insets;
+   MediaListStyle.applyPagePadding(view, bars);return insets;
   });
   FrameLayout header=new FrameLayout(this);headerFrame=header;root.addView(header,new LinearLayout.LayoutParams(-1,dp(64)));
   FrameLayout brandSlot=new FrameLayout(this);headerBrandSlot=brandSlot;FrameLayout.LayoutParams brandPosition=new FrameLayout.LayoutParams(-1,dp(64),Gravity.CENTER);brandPosition.leftMargin=dp(80);brandPosition.rightMargin=dp(80);header.addView(brandSlot,brandPosition);
