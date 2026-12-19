@@ -245,6 +245,7 @@ public final class RadioBar extends SwipePlaybackBar {
   if(image==null)image=PlaybackArtwork.audioFileModel(podcastFile);
   parked=title.isEmpty()&&video!=null?ParkedPlayback.read(getContext()):null;
   if(parked!=null){
+   parked=parked.withSavedTimeline(getContext());
    progressPosition=parked.position;
    progressDuration=parked.duration;
    if(parked.radio!=null){
@@ -268,6 +269,11 @@ public final class RadioBar extends SwipePlaybackBar {
   }
   if(image==null&&podcastFile!=null&&!podcastFile.audio()&&!podcastFile.image()
     &&PcloudDocument.is(podcastFile.uri))image=podcastFile;
+  if(parked==null&&!liveChannel&&progressDuration<=0&&podcastFile!=null&&!podcastFile.image()){
+   progressDuration=podcastFile.durationMs;
+   if(progressDuration<=0&&!podcastFile.historyDisabled&&!PlaybackHistory.music(podcastFile))
+    progressDuration=PlaybackHistory.get(getContext(),podcastFile.uri).duration;
+  }
   boolean sharedPodcastCover=podcastFile!=null&&!podcastFile.podcastCoverKey.isEmpty();
   if(sharedPodcastCover)image=PodcastFolderCovers.playbackCover(getContext(),podcastFile);
   String artworkKey=sharedPodcastCover?PodcastFolderCovers.playbackCoverIdentity(getContext(),podcastFile):mediaKey;

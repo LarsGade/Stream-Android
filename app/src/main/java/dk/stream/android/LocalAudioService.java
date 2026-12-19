@@ -19,6 +19,7 @@ public final class LocalAudioService extends MediaSessionService {
  private final PlaybackLoudness loudness=new PlaybackLoudness();
  private MediaSession session;private final java.util.concurrent.ExecutorService musicArtwork=java.util.concurrent.Executors.newSingleThreadExecutor();private volatile int musicArtworkGeneration;
  private LocalMedia current;
+ private boolean preparingParked;
  private List<LocalMedia> queue=Collections.emptyList();
  public static List<LocalMedia> queue(){return active==null?Collections.emptyList():new ArrayList<>(active.queue);}
  public static ExoPlayer player() {return active==null?null:active.player;}
@@ -31,6 +32,10 @@ public final class LocalAudioService extends MediaSessionService {
   // dies before delivery, the selected URI remains a valid single-item fallback.
   pendingQueue=new LocalQueue(displayed,entry);pendingToken=UUID.randomUUID().toString();
   return command(context,PLAY).putExtra("queue",pendingToken).putExtra("uri",entry.uri).putExtra("name",entry.name).putExtra("mime",entry.mime).putExtra("artwork",entry.artwork).putExtra("podcast",entry.podcast).putExtra("publicationDate",entry.publicationDate).putExtra("podcastCoverKey",entry.podcastCoverKey).putExtra("historyDisabled",entry.historyDisabled);
+ }
+ static Intent prepareParkedIntent(Context context,ParkedPlayback saved,List<LocalMedia> queue){
+  return playIntent(context,saved.file,queue).putExtra("position",saved.position)
+   .putExtra("resumeParked",true).putExtra("prepareParked",true);
  }
  public static MediaItem item(LocalMedia entry) {
   android.os.Bundle extras=new android.os.Bundle();extras.putString("mime",entry.mime);extras.putString("name",entry.name);extras.putBoolean("podcast",entry.podcast);extras.putBoolean("history_disabled",entry.historyDisabled);extras.putString("artwork",entry.artwork);extras.putString("publicationDate",entry.publicationDate);extras.putString("podcastCoverKey",entry.podcastCoverKey);
@@ -94,6 +99,10 @@ public final class LocalAudioService extends MediaSessionService {
    @Override public void onEvents(Player source,Player.Events events) {boolean audio=current!=null&&current.audio();if(audio)SystemPlaybackControls.updateAudio(session,SystemPlaybackControls.seekButtons(player),true,true);else SystemPlaybackControls.updateVideo(session,SystemPlaybackControls.seekButtons(player));changed();}
    @Override public void onPlayerError(PlaybackException error) {
     android.util.Log.e("StreamLocalPlayback","Local playback failed: "+error.getErrorCodeName(),error);
+    if(preparingParked&&!player.getPlayWhenReady()){
+     stopLocalPlayback();
+     return;
+    }
     String message="Filen kan ikke afspilles. Kontrollér filformat og adgang til filen.";
     if(current==null||current.audio()||player.getPlayWhenReady())
      UiText.toast(LocalAudioService.this,message,android.widget.Toast.LENGTH_LONG).show();
@@ -156,10 +165,17 @@ public final class LocalAudioService extends MediaSessionService {
   super.onStartCommand(intent,flags,startId);if(intent==null) return START_NOT_STICKY;
   if(current!=null&&SystemPlaybackControls.seek(player,intent.getAction()))return START_NOT_STICKY;
   if(STOP.equals(intent.getAction())) {dismissLocalPlayback();}
-  else if(TOGGLE.equals(intent.getAction())) {if(current!=null) {if(player.getPlaybackState()==Player.STATE_ENDED) {player.seekTo(0);player.play();}else if(player.getPlayWhenReady()) player.pause();else {if(player.getPlaybackState()==Player.STATE_IDLE) player.prepare();player.play();}}}
+  else if(TOGGLE.equals(intent.getAction())) {preparingParked=false;if(current!=null) {if(player.getPlaybackState()==Player.STATE_ENDED) {player.seekTo(0);player.play();}else if(player.getPlayWhenReady()) player.pause();else {if(player.getPlaybackState()==Player.STATE_IDLE) player.prepare();player.play();}}}
   else if(PREVIOUS.equals(intent.getAction())){if(player.hasPreviousMediaItem())player.seekToPreviousMediaItem();}
   else if(NEXT.equals(intent.getAction())){if(player.hasNextMediaItem())player.seekToNextMediaItem();}
   else if(PLAY.equals(intent.getAction())) {
+   boolean prepareOnly=intent.getBooleanExtra("prepareParked",false);
+   if(prepareOnly&&(current!=null||CastPlayback.connected(this)||RadioPlaybackService.selectedStation()!=null
+     ||RadioPlaybackService.selectedFile()!=null||!Objects.equals(pendingToken,intent.getStringExtra("queue")))){
+    if(current==null)stopSelf(startId);
+    return START_NOT_STICKY;
+   }
+   preparingParked=prepareOnly;
    try {
     LocalMedia entry=new LocalMedia(intent.getStringExtra("uri"),intent.getStringExtra("name"),intent.getStringExtra("mime"),false,intent.getStringExtra("artwork"),intent.getBooleanExtra("podcast",false),intent.getStringExtra("publicationDate")).withPodcastCover(intent.getStringExtra("podcastCoverKey")).withHistoryDisabled(intent.getBooleanExtra("historyDisabled",false));
     if(entry.image())throw new IllegalArgumentException("Use image viewer");
@@ -174,11 +190,12 @@ public final class LocalAudioService extends MediaSessionService {
     PendingIntent toggle=PendingIntent.getService(this,31,command(this,TOGGLE),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
     PendingIntent stop=PendingIntent.getService(this,32,command(this,STOP),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
     startForeground(2003,PlaybackNotification.local(this,session,toggle,stop));
-    player.prepare();player.play();
+    player.setPlayWhenReady(!prepareOnly);
+    player.prepare();
    } catch(Exception failure) {
     android.util.Log.e("StreamLocalPlayback","Could not start local playback",failure);
     current=null;player.stop();androidx.core.app.ServiceCompat.stopForeground(LocalAudioService.this,androidx.core.app.ServiceCompat.STOP_FOREGROUND_REMOVE);changed();stopSelf();
-    UiText.toast(this,"Kan ikke åbne filen. Vælg filen igen, hvis adgangen er fjernet.",android.widget.Toast.LENGTH_LONG).show();
+    if(!prepareOnly)UiText.toast(this,"Kan ikke åbne filen. Vælg filen igen, hvis adgangen er fjernet.",android.widget.Toast.LENGTH_LONG).show();
    }
   }
   return START_NOT_STICKY;

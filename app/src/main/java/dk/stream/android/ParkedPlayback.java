@@ -83,6 +83,16 @@ final class ParkedPlayback {
   return cachedSelection;
  }
 
+ ParkedPlayback withSavedTimeline(Context context){
+  if(duration>0||radio!=null||video!=null&&video.kind==Playlist.Kind.TV)return this;
+  String key=file==null?video.url:file.uri;
+  PlaybackMark mark=file!=null&&(file.historyDisabled||PlaybackHistory.music(file))?null:PlaybackHistory.get(context,key);
+  long savedDuration=mark!=null&&mark.duration>0?mark.duration:file==null?0:file.durationMs;
+  if(savedDuration<=0)return this;
+  long savedPosition=position>0?position:mark==null?0:mark.resume();
+  return new ParkedPlayback(radio,file,video,Math.min(savedPosition,savedDuration),savedDuration);
+ }
+
  static String portable(Context context)throws Exception{
   ParkedPlayback saved=read(context);
   return saved==null?null:saved.json(true).toString();

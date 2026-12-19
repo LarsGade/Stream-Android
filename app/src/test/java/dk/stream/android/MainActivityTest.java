@@ -96,6 +96,27 @@ public class MainActivityTest {
   assertEquals("",MediaDetails.fileType("Ukendt","application/octet-stream"));
  }
 
+ @Test public void startupCardUsesSavedProgressAndPreparesTheEpisodePaused()throws Exception{
+  var episode=new LocalMedia("content://test/parked-episode","Episode.mp3","audio/mpeg",false).asPodcast();
+  PlaybackHistory.record(activity,episode.uri,30000,120000,false,true);
+  String saved=new org.json.JSONObject().put("file",episode.playbackJson()).toString();
+  activity.getSharedPreferences("parked_playback",0).edit().putString("selection",saved).commit();
+  try{
+   RadioBar card=ReflectionHelpers.getField(activity,"miniBar");
+   card.refresh();
+   SeekBar timeline=ReflectionHelpers.getField(card,"timeline");
+   assertEquals(View.VISIBLE,timeline.getVisibility());
+   assertEquals(250,timeline.getProgress());
+
+   ReflectionHelpers.setField(activity,"parkedPreparationAttempted",false);
+   ReflectionHelpers.callInstanceMethod(activity,"prepareParkedAudio");
+   var intent=Shadows.shadowOf(activity.getApplication()).getNextStartedService();
+   assertNotNull(intent);
+   assertTrue(intent.getBooleanExtra("prepareParked",false));
+   assertEquals(30000,intent.getLongExtra("position",-1));
+  }finally{ParkedPlayback.clear(activity);}
+ }
+
  @Test public void closingWhileAudioPlaysKeepsTheCardSelectionAndPosition(){
   ParkedPlayback.clear(activity);
   var service=Robolectric.buildService(LocalAudioService.class).create();

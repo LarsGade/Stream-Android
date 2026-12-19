@@ -994,6 +994,7 @@ public final class MainActivity extends AppCompatActivity {
   startActivity(intent);
  }
  private void resumeParkedFile(ParkedPlayback choice){
+  choice=choice.withSavedTimeline(this);
   List<LocalMedia> queue=RecentPlayback.fileQueue(this,choice.file);
   playLocal(choice.file,choice.position,queue,true);
  }
@@ -2582,9 +2583,28 @@ public final class MainActivity extends AppCompatActivity {
  private long imageFavoriteVersion=ImageSession.favoriteVersion;
  @Override protected void onStart() {super.onStart();if(musicFavoriteVersion!=SaavnMusic.favoriteVersion){try{library=store.load();musicFavoriteVersion=SaavnMusic.favoriteVersion;if(favoriteHub!=null)favoriteHub.refresh();if(localPanel!=null)localPanel.playbackChanged();if(pcloudPanel!=null)pcloudPanel.playbackChanged();if(adapter!=null)adapter.notifyDataSetChanged();}catch(Exception ignored){}}if(getIntent().getBooleanExtra("favoritesHome",false)){getIntent().removeExtra("favoritesHome");showFavoritesHome();}if(imageFavoriteVersion!=ImageSession.favoriteVersion){try{Library fresh=store.load();library.imageFavorites.clear();library.imageFavorites.addAll(fresh.imageFavorites);library.favoriteAssignments.clear();library.favoriteAssignments.putAll(fresh.favoriteAssignments);library.fileFavoriteLists.clear();library.fileFavoriteLists.putAll(fresh.fileFavoriteLists);library.favoriteKinds.clear();library.favoriteKinds.putAll(fresh.favoriteKinds);library.favoriteOrder.clear();library.favoriteOrder.addAll(fresh.favoriteOrder);library.favoriteListOrders.clear();library.favoriteListOrders.putAll(fresh.favoriteListOrders);library.favoriteNames.clear();library.favoriteNames.putAll(fresh.favoriteNames);imageFavoriteVersion=ImageSession.favoriteVersion;if(favoritesPage&&localMode)localPanel.reload();else if(localPanel!=null)localPanel.playbackChanged();if(pcloudPanel!=null)pcloudPanel.playbackChanged();if(favoritesPage)filter();}catch(Exception ignored){}}activityStarted=true;FullscreenScreenAwake.apply(getWindow(),fullscreen&&!pipLayout&&library.keepScreenOnFullscreen);syncLocalPlayback();}
  @Override protected void onResume() {super.onResume();if(!videoInPictureInPicture())pipWasActive=false;if(localMode)localPanel.scrollToPlayingRow();else if(pcloudMode)pcloudPanel.scrollToPlayingRow();else if(radioMode)radioPanel.scrollToPlayingRow();else if(favoriteHubMode&&!favoriteHub.isHome())favoriteHub.scrollToPlayingRow();if(radioPanel!=null)radioPanel.refreshIfStale();refreshStaleCatalogs();if(LocalAudioService.current()!=null) syncLocalPlayback();backgroundPlayback=false;updateVideoNotification();if(playbackPanel!=null) playbackPanel.refresh();hideFullscreenSystemBars();if(list!=null) {list.removeCallbacks(epgTick);list.postDelayed(epgTick,60000);loadAssignedGuides(false);}}
+ private boolean parkedPreparationAttempted;
+ private void prepareParkedAudio(){
+  if(parkedPreparationAttempted||!activityStarted||!atFavoritesHome()||isFinishing()||isDestroyed()
+    ||notificationPlayerRequested||selected!=null||LocalAudioService.current()!=null
+    ||CastPlayback.connected(this)||RadioPlaybackService.selectedStation()!=null||RadioPlaybackService.selectedFile()!=null)return;
+  parkedPreparationAttempted=true;
+  ParkedPlayback parked=ParkedPlayback.read(this);
+  if(parked==null||parked.file==null||!parked.file.audio()||parked.file.historyDisabled||PlaybackHistory.music(parked.file))return;
+  parked=parked.withSavedTimeline(this);
+  List<LocalMedia> queue=RecentPlayback.fileQueue(this,parked.file);
+  try{
+   androidx.core.content.ContextCompat.startForegroundService(this,LocalAudioService.prepareParkedIntent(this,parked,queue));
+  }catch(RuntimeException unavailable){
+   android.util.Log.w("StreamLocalPlayback","Could not prepare the recent episode on startup",unavailable);
+  }
+ }
  @Override protected void onPostResume(){
   super.onPostResume();
-  if(atFavoritesHome())PlaybackKeyboard.hideIfNoEditor(pageRoot);
+  if(atFavoritesHome()){
+   PlaybackKeyboard.hideIfNoEditor(pageRoot);
+   pageRoot.post(this::prepareParkedAudio);
+  }
   if(notificationPlayerRequested)getWindow().getDecorView().post(this::openNotificationPlayer);
  }
  @Override public boolean onKeyUp(int keyCode,android.view.KeyEvent event) {
