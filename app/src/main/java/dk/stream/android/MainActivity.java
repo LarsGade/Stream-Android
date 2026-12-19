@@ -162,6 +162,7 @@ public final class MainActivity extends AppCompatActivity {
     }
    }
    syncCloudCastVideo();
+   if(notificationPlayerRequested&&notificationCastPlayer)openNotificationPlayer();
    if(playbackPanel!=null) playbackPanel.refresh();if(localMode&&LocalMediaPage.streamingKind(destination)!=null)localPanel.playbackChanged();if(adapter!=null) adapter.notifyDataSetChanged();}
   @Override public void onMetadataUpdated() {syncCloudCastVideo();if(playbackPanel!=null) playbackPanel.refresh();}
  };
@@ -213,6 +214,7 @@ public final class MainActivity extends AppCompatActivity {
      &&!CastPlayback.image(MainActivity.this))openCastVideo(CastPlayback.title(MainActivity.this));
    else if(!fullscreen)showVideoPanel(false);
    playbackPanel.refresh();
+   if(notificationPlayerRequested&&notificationCastPlayer)openNotificationPlayer();
   }
   public void onSessionEnded(CastSession s,int error) {watchRemote();if(playbackPanel!=null) playbackPanel.refresh();if(adapter!=null) adapter.notifyDataSetChanged(); }
   public void onSessionStarting(CastSession s) { }
@@ -463,17 +465,23 @@ public final class MainActivity extends AppCompatActivity {
   if(shared!=null&&current!=null&&current.uri.equals(entry.uri)){shared.seekTo(position);shared.play();}
  }}
  private void resumeCastOnPhone(android.content.Intent intent){String url=intent.getStringExtra("resumeCastUrl");if(url==null)return;intent.removeExtra("resumeCastUrl");Playlist.Kind kind;try{kind=Playlist.Kind.valueOf(intent.getStringExtra("resumeCastKind"));}catch(Exception invalid){kind=Playlist.Kind.FILM;}long position=Math.max(0,intent.getLongExtra("resumeCastPosition",0));Playlist.Channel channel=new Playlist.Channel(intent.getStringExtra("resumeCastName"),url,"",kind,null,intent.getStringExtra("resumeCastLogo"));exitFullscreen();selected=null;play(channel,position);}
+ private boolean notificationCastPlayer;
  private void requestNotificationPlayer(android.content.Intent intent){
   if(!intent.getBooleanExtra("openFullPlayer",false))return;
   intent.removeExtra("openFullPlayer");
+  notificationCastPlayer=intent.getBooleanExtra("openCastPlayer",false);
+  intent.removeExtra("openCastPlayer");
   notificationPlayerRequested=true;
   getWindow().getDecorView().post(this::openNotificationPlayer);
  }
  private void openNotificationPlayer(){
   if(!notificationPlayerRequested||!activityStarted||isDestroyed()||isFinishing()
     ||videoInPictureInPicture())return;
+  boolean castMedia=CastPlayback.hasMedia(this);
+  if(notificationCastPlayer&&CastPlayback.connected(this)&&!castMedia)return;
   notificationPlayerRequested=false;
-  if(CastPlayback.hasMedia(this)){
+  notificationCastPlayer=false;
+  if(castMedia){
    if(CastPlayback.image(this))startActivity(ImageViewerActivity.reopenIntent(this));
    else if(CastPlayback.audio(this))startActivity(new android.content.Intent(this,AudioPlayerActivity.class).putExtra("cast",true));
    else{enterFullscreen();playbackPanel.showControls();}

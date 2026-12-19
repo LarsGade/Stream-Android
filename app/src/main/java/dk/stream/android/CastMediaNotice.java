@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.media.MediaMetadata;
+import android.media.VolumeProvider;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Build;
@@ -25,6 +26,7 @@ public final class CastMediaNotice {
  private static final int ID=2005;
  private static final AudioPrevious previous=new AudioPrevious();
  private static MediaSession session;
+ private static VolumeProvider receiverVolume;
 
  private CastMediaNotice(){}
 
@@ -49,7 +51,12 @@ public final class CastMediaNotice {
   NotificationManager manager=context.getSystemService(NotificationManager.class);
   if(session==null){
    session=new MediaSession(context,"Stream Cast");
-   session.setSessionActivity(PlaybackNotices.open(context,92));
+   session.setSessionActivity(PlaybackNotices.openCast(context));
+   receiverVolume=new VolumeProvider(VolumeProvider.VOLUME_CONTROL_ABSOLUTE,100,0){
+    @Override public void onSetVolumeTo(int value){setReceiverVolume(context,value);}
+    @Override public void onAdjustVolume(int direction){setReceiverVolume(context,getCurrentVolume()+direction*5);}
+   };
+   session.setPlaybackToRemote(receiverVolume);
    session.setCallback(new MediaSession.Callback(){
     @Override public void onPlay(){setPlaying(context,true);}
     @Override public void onPause(){setPlaying(context,false);}
@@ -63,6 +70,11 @@ public final class CastMediaNotice {
    });
    if(Build.VERSION.SDK_INT>=26)manager.createNotificationChannel(
     new NotificationChannel(CHANNEL,UiText.text("Afspilning via Cast"),NotificationManager.IMPORTANCE_LOW));
+  }
+  var receiver=CastPlayback.session(context);
+  if(receiver!=null){
+   double volume=receiver.getVolume();
+   if(volume>=0&&volume<=1)receiverVolume.setCurrentVolume((int)Math.round(volume*100));
   }
   Controls controls=Controls.read(context,remote);
   long position=Math.max(0,remote.getApproximateStreamPosition());
@@ -78,7 +90,7 @@ public final class CastMediaNotice {
 
   Notification.Builder builder=Build.VERSION.SDK_INT>=26?new Notification.Builder(context,CHANNEL):new Notification.Builder(context);
   builder.setSmallIcon(R.drawable.brand_icon).setContentTitle(title).setSubText(UiText.text("Casting"))
-   .setContentText(description).setContentIntent(PlaybackNotices.open(context,92)).setVisibility(Notification.VISIBILITY_PUBLIC)
+   .setContentText(description).setContentIntent(PlaybackNotices.openCast(context)).setVisibility(Notification.VISIBILITY_PUBLIC)
    .setOnlyAlertOnce(true).setOngoing(controls.playing()).setShowWhen(false);
   List<Integer> compact=new ArrayList<>(3);
   int index=0;
@@ -150,6 +162,7 @@ public final class CastMediaNotice {
   if(session==null)return;
   session.release();
   session=null;
+  receiverVolume=null;
   context.getSystemService(NotificationManager.class).cancel(ID);
  }
 
@@ -158,6 +171,20 @@ public final class CastMediaNotice {
   PendingIntent command=PendingIntent.getBroadcast(context,0,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
   builder.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(context,icon),
    context.getString(label),command).build());
+ }
+
+ private static void setReceiverVolume(Context context,int value){
+  androidx.core.content.ContextCompat.getMainExecutor(context).execute(()->{
+   var receiver=CastPlayback.session(context);
+   if(receiver==null||receiverVolume==null)return;
+   int level=Math.max(0,Math.min(100,value));
+   try{
+    receiver.setVolume(level/100.0);
+    receiverVolume.setCurrentVolume(level);
+   }catch(java.io.IOException|IllegalStateException unavailable){
+    android.util.Log.w("StreamCast","Could not set receiver volume",unavailable);
+   }
+  });
  }
 
  private static void setPlaying(Context context,boolean playing){

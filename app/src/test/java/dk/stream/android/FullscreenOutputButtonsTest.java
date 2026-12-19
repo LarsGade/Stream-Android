@@ -13,6 +13,13 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=28)
 public class FullscreenOutputButtonsTest {
+ @Test public void castMediaCardOpensStreamsFullscreenPlayer(){
+  var context=RuntimeEnvironment.getApplication();
+  var intent=org.robolectric.Shadows.shadowOf(PlaybackNotices.openCast(context)).getSavedIntent();
+  assertEquals(MainActivity.class.getName(),intent.getComponent().getClassName());
+  assertTrue(intent.getBooleanExtra("openFullPlayer",false));
+  assertTrue(intent.getBooleanExtra("openCastPlayer",false));
+ }
  @Test public void castMediaCardDisplaysCurrentContentMetadata(){
   var cast=new com.google.android.gms.cast.MediaMetadata(com.google.android.gms.cast.MediaMetadata.MEDIA_TYPE_MUSIC_TRACK);
   cast.putString(com.google.android.gms.cast.MediaMetadata.KEY_ARTIST,"L.O.C.");
