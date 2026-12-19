@@ -1,6 +1,0 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@id/page_widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical">
- <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
-  <ImageView android:id="@id/page_widget_icon" android:layout_gravity="start|center_vertical" android:layout_width="@dimen/widget_tile_logo_size" android:layout_height="@dimen/widget_tile_logo_size" android:src="@drawable/page_widget_preview_icon" android:contentDescription="@null" android:scaleType="fitCenter"/>
- </FrameLayout>
- <TextView android:id="@id/page_widget_name" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="start" android:text="@string/podcast" android:textColor="#FFFFFF" android:textSize="@dimen/widget_tile_page_text_size" android:textStyle="bold" android:maxLines="2" android:ellipsize="end"/>
-</LinearLayout>

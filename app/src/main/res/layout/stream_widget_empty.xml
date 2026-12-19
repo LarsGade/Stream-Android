@@ -1,4 +1,0 @@
-<TextView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/stream_widget_add" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:gravity="center" android:text="+" android:textSize="22sp" android:textColor="@color/playback_press_widget"
-    android:contentDescription="@string/stream_widget_add" />

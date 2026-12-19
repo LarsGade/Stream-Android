@@ -1,9 +1,0 @@
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@android:color/transparent">
- <ImageView android:id="@+id/widget_logo" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/ic_channel" android:contentDescription="@string/radio" android:scaleType="fitCenter"/>
- <ViewFlipper android:id="@+id/widget_feedback" android:layout_width="match_parent" android:layout_height="match_parent" android:inAnimation="@anim/widget_feedback_in" android:outAnimation="@anim/widget_feedback_out">
-  <FrameLayout android:id="@+id/widget_rest" android:layout_width="match_parent" android:layout_height="match_parent"/>
-  <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
-   <ImageView android:id="@+id/widget_play" tools:ignore="UseAppTint" android:tint="@color/playback_press_widget" android:layout_width="@dimen/widget_tile_small_transport_size" android:layout_height="@dimen/widget_tile_small_transport_size" android:layout_gravity="center" android:padding="@dimen/widget_tile_small_transport_padding" android:src="@drawable/ic_play" android:contentDescription="@string/radio_start" android:background="@drawable/widget_feedback_background"/>
-  </FrameLayout>
- </ViewFlipper>
-</FrameLayout>
