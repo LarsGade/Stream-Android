@@ -217,6 +217,7 @@ public final class PlaybackPanel extends FrameLayout {
   }
   int side=Math.max(before,after);
   int slot=Math.min(maxWidth,available/(side*2+1));
+  row.setPaddingRelative((side-before)*slot,0,(side-after)*slot,0);
   return slot;
  }
  private int dp(int value) {return Math.round(value*getResources().getDisplayMetrics().density);}
@@ -480,6 +481,7 @@ public final class PlaybackPanel extends FrameLayout {
      else if(source==mute){toggleMute();PlaybackMute.update(copy,actions.castSession());}
      else source.performClick();
     });
+    if(source==play)setPrimary(copy);
     copies.add(copy);
     addView(copy,new LinearLayout.LayoutParams(0,dp(44)));
    }

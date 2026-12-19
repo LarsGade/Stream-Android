@@ -134,7 +134,7 @@ public final class RadioBar extends SwipePlaybackBar {
   times.addView(total,new LayoutParams(-2,-2));
   addView(times,new LayoutParams(-1,-2));
 
-  LinearLayout controls=new PlaybackControlRow(context);
+  PlaybackControlRow controls=new PlaybackControlRow(context);
   controls.setGravity(Gravity.CENTER);
   addView(controls,new LayoutParams(-1,-2));
   mute=button(controls,R.drawable.ic_volume,context.getString(R.string.mute_action),
@@ -143,6 +143,7 @@ public final class RadioBar extends SwipePlaybackBar {
   previous=button(controls,R.drawable.ic_transport_previous,"Forrige",()->move(-1),false);
   rewind=button(controls,R.drawable.ic_transport_rewind_10,getContext().getString(R.string.seek_back_10),()->skip(-1),false);
   toggle=button(controls,R.drawable.ic_primary_play,"Afspil",this::transport,true);
+  controls.setPrimary(toggle);
   forward=button(controls,R.drawable.ic_transport_forward_10,getContext().getString(R.string.seek_forward_10),()->skip(1),false);
   next=button(controls,R.drawable.ic_transport_next,"Næste",()->move(1),false);
   repeat=button(controls,R.drawable.ic_transport_music_repeat,"Gentag",()->MusicTransport.toggleRepeat(localPlayer()),false);

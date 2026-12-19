@@ -823,11 +823,12 @@ public class MainActivityTest {
   assertTrue(control(card,R.string.play_action).getMeasuredWidth()<=44*activity.getResources().getDisplayMetrics().density);
   card.layout(0,0,card.getMeasuredWidth(),card.getMeasuredHeight());
   View play=control(card,R.string.play_action);
+  assertTrue(Math.abs(card.getWidth()-play.getLeft()-play.getRight())<=1);
   int left=0,right=0;
   for(int i=0;i<card.getChildCount();i++){
    View button=card.getChildAt(i);
    if(button==play||button.getVisibility()!=View.VISIBLE)continue;
-   int iconSize=Math.round(24*activity.getResources().getDisplayMetrics().density);
+   int iconSize=Math.round(30*activity.getResources().getDisplayMetrics().density);
    assertEquals(Math.min(iconSize,button.getWidth()),
     button.getWidth()-button.getPaddingLeft()-button.getPaddingRight());
    assertEquals(Math.min(iconSize,button.getHeight()),
@@ -848,6 +849,19 @@ public class MainActivityTest {
    previousCenter=center;
   }
   assertTrue(spacing>0);
+ }
+ @Test public void playStaysCenteredWithAnExtraButtonOnOneSide(){
+  var row=new PlaybackControlRow(activity);
+  View play=new View(activity);
+  for(View button:List.of(new View(activity),play,new View(activity),new View(activity)))
+   row.addView(button,new LinearLayout.LayoutParams(40,40));
+  row.setPrimary(play);
+  row.measure(View.MeasureSpec.makeMeasureSpec(280,View.MeasureSpec.EXACTLY),
+   View.MeasureSpec.makeMeasureSpec(40,View.MeasureSpec.EXACTLY));
+  row.layout(0,0,280,40);
+  assertEquals(140,(play.getLeft()+play.getRight())/2);
+  for(int i=1;i<row.getChildCount();i++)
+   assertEquals(60,row.getChildAt(i).getLeft()-row.getChildAt(i-1).getLeft());
  }
  @Test public void tappingFullscreenCastCoverShowsPlaybackControls(){
   PlaybackPanel panel=ReflectionHelpers.getField(activity,"playbackPanel");

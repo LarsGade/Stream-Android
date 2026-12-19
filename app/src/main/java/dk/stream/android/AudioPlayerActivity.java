@@ -100,12 +100,13 @@ public final class AudioPlayerActivity extends AppCompatActivity {
    public void onStartTrackingTouch(SeekBar bar){tracking=true;}public void onStopTrackingTouch(SeekBar bar){tracking=false;}
   });
   controlBar=new FrameLayout(this);int controlHeight=Math.round(64*getResources().getDisplayMetrics().density);root.addView(controlBar,new LinearLayout.LayoutParams(-1,controlHeight));
-  LinearLayout controls=new PlaybackControlRow(this);controls.setGravity(Gravity.CENTER);controlBar.addView(controls,new FrameLayout.LayoutParams(-2,-1,Gravity.CENTER));
+  PlaybackControlRow controls=new PlaybackControlRow(this);controls.setGravity(Gravity.CENTER);controlBar.addView(controls,new FrameLayout.LayoutParams(-2,-1,Gravity.CENTER));
   mute=icon(controls,R.drawable.ic_volume,getString(R.string.mute_action));
   mute.setOnClickListener(view->{PlaybackMute.toggle(this,CastPlayback.session(this));refresh();});
   shuffle=icon(controls,R.drawable.ic_music_shuffle,"Bland rækkefølgen");shuffle.setOnClickListener(view->{MusicTransport.toggleShuffle(player());refresh();});
   previous=icon(controls,R.drawable.ic_transport_previous,"Forrige");previous.setOnClickListener(view->move(-1));rewind=icon(controls,R.drawable.ic_transport_rewind_10,getString(R.string.seek_back_10));rewind.setOnClickListener(view->seekTen(-1));
   toggle=icon(controls,R.drawable.ic_primary_play,"Afspil");toggle.setOnClickListener(view->{RemoteMediaClient remote=remote();if(remote!=null){if(castRadio(remote)||radioCastInfo!=null){CastPlayback.toggleRadio(remote,radioCastInfo!=null?radioCastInfo:remote.getMediaInfo());}else CastPlayback.toggle(this);}else if(!filePlayback()){if(RadioPlaybackService.selectedStation()!=null)startService(RadioPlaybackService.internalIntent(this,RadioPlaybackService.TRANSPORT_TOGGLE));else if(radioStation!=null)startService(RadioPlaybackService.playIntent(this,radioStation));}else {Player player=player();if(player!=null){if(player.getPlaybackState()==Player.STATE_ENDED){player.seekTo(0);player.play();}else if(player.getPlayWhenReady())player.pause();else {if(player.getPlaybackState()==Player.STATE_IDLE)player.prepare();player.play();}}}refresh();});
+  controls.setPrimary(toggle);
   forward=icon(controls,R.drawable.ic_transport_forward_10,getString(R.string.seek_forward_10));forward.setOnClickListener(view->seekTen(1));next=icon(controls,R.drawable.ic_transport_next,"Næste");next.setOnClickListener(view->move(1));
   repeat=icon(controls,R.drawable.ic_transport_music_repeat,"Gentag");
   repeat.setOnClickListener(view->{MusicTransport.toggleRepeat(player());refresh();});

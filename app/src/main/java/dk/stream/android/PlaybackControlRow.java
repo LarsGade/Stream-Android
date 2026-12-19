@@ -5,22 +5,35 @@ import android.view.View;
 import android.widget.LinearLayout;
 
 class PlaybackControlRow extends LinearLayout {
+ private View primary;
+
  PlaybackControlRow(Context context){super(context);}
+
+ void setPrimary(View view){primary=view;}
+
+ private int slotsOnEachSide(){
+  int before=0,after=0;
+  boolean passedPrimary=false;
+  for(int i=0;i<getChildCount();i++){
+   View child=getChildAt(i);
+   if(child==primary)passedPrimary=true;
+   else if(child.getVisibility()!=GONE){
+    if(passedPrimary)after++;
+    else before++;
+   }
+  }
+  return Math.max(before,after);
+ }
+
+ private float spacing(int width){
+  int slots=slotsOnEachSide();
+  return slots==0?0:Math.max(0,width-primary.getMeasuredWidth())/(2f*slots);
+ }
 
  @Override protected void onMeasure(int widthSpec,int heightSpec){
   super.onMeasure(widthSpec,heightSpec);
-  int visible=0,fixedWidth=0;
-  for(int i=0;i<getChildCount();i++){
-   View child=getChildAt(i);
-   if(child.getVisibility()==GONE)continue;
-   visible++;
-   if(((LayoutParams)child.getLayoutParams()).weight==0)
-    fixedWidth=Math.max(fixedWidth,child.getMeasuredWidth());
-  }
-  if(visible<2)return;
-  int evenSlot=getMeasuredWidth()/visible;
-  int spacing=(getMeasuredWidth()-fixedWidth)/(visible-1);
-  int slot=Math.max(0,Math.min(evenSlot,2*spacing-fixedWidth));
+  float spacing=spacing(getMeasuredWidth());
+  int slot=Math.max(0,(int)Math.min(spacing,2*spacing-primary.getMeasuredWidth()));
   for(int i=0;i<getChildCount();i++){
    View child=getChildAt(i);
    if(child.getVisibility()!=GONE&&((LayoutParams)child.getLayoutParams()).weight>0
@@ -31,16 +44,11 @@ class PlaybackControlRow extends LinearLayout {
  }
 
  @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom){
-  int count=0,maxWidth=0;
-  for(int i=0;i<getChildCount();i++){
-   View child=getChildAt(i);
-   if(child.getVisibility()==GONE)continue;
-   count++;
-   maxWidth=Math.max(maxWidth,child.getMeasuredWidth());
-  }
   int width=right-left,height=bottom-top;
-  float spacing=count>1?(width-maxWidth)/(float)(count-1):0;
-  float center=(width-spacing*(count-1))/2f;
+  float spacing=spacing(width);
+  float center=width/2f;
+  for(int i=0;i<indexOfChild(primary);i++)
+   if(getChildAt(i).getVisibility()!=GONE)center-=spacing;
   for(int i=0;i<getChildCount();i++){
    View child=getChildAt(i);
    if(child.getVisibility()==GONE)continue;
