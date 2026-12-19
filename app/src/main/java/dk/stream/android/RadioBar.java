@@ -274,7 +274,8 @@ public final class RadioBar extends SwipePlaybackBar {
   boolean hasPreview=previewPlayer!=null;
   if(hasPreview&&image instanceof LocalMedia)image=null;
   sizeArtwork(hasPreview);
-  updateArtwork(image,title,hasPreview?0:fallback,artworkKey);
+  boolean hideCover=!fullPlayer&&!liveChannel&&fallback==R.drawable.ic_video;
+  updateArtwork(image,title,hasPreview?0:fallback,artworkKey,hideCover);
   if(!shown)return;
   RadioStation station;
   if(parked!=null)station=parked.radio;
@@ -441,10 +442,10 @@ public final class RadioBar extends SwipePlaybackBar {
   artwork.setLayoutParams(position);
  }
 
- private void updateArtwork(Object model,String title,int fallback,String mediaKey){
+ private void updateArtwork(Object model,String title,int fallback,String mediaKey,boolean hideCover){
   artwork.setContentDescription(UiText.text("Billede til "+title));
   var manager=com.bumptech.glide.Glide.with(getContext().getApplicationContext());
-  if(title.isEmpty()){
+  if(hideCover||title.isEmpty()){
    manager.clear(artwork);
    artwork.setVisibility(GONE);
    coverState.clear();

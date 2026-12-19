@@ -171,13 +171,15 @@ public final class PlaybackPanel extends FrameLayout {
  @Override protected void onMeasure(int widthSpec,int heightSpec) {
   if(!fullscreenMode && MeasureSpec.getMode(heightSpec)!=MeasureSpec.EXACTLY) heightSpec=MeasureSpec.makeMeasureSpec(dp(210),MeasureSpec.EXACTLY);
   int available=Math.max(0,MeasureSpec.getSize(widthSpec)-controls.getPaddingLeft()-controls.getPaddingRight());
-  int slotWidth=Math.min(dp(fullscreenMode?66:56),available/(2*buttons.slotsOnEachSide()+1));
+  int slotWidth=fullscreenMode?cardButtonSize(available,buttons.slotsOnEachSide()):Math.min(dp(56),available/(2*buttons.slotsOnEachSide()+1));
+  int pad=fullscreenMode?Math.round(slotWidth*0.25f):dp(14);
+  play.setPadding(pad,pad,pad,pad);
   for(int index=0;index<buttons.getChildCount();index++){
    View button=buttons.getChildAt(index);
    LinearLayout.LayoutParams position=(LinearLayout.LayoutParams)button.getLayoutParams();
    int diameter=Math.min(dp(56),slotWidth);
    position.width=button==play?diameter:slotWidth;
-   position.height=button==play?diameter:dp(44);
+   position.height=fullscreenMode||button==play?diameter:dp(44);
 
   }
   super.onMeasure(widthSpec,heightSpec);
@@ -464,6 +466,7 @@ public final class PlaybackPanel extends FrameLayout {
   }
  }
 
+ private int cardButtonSize(int width,int side){return Math.min(dp(44),width/(side*2+1));}
  final class CardControls extends PlaybackControlRow {
   private final java.util.List<ImageButton> sources=videoButtons();
   private final java.util.List<ImageButton> copies=new java.util.ArrayList<>();
@@ -520,7 +523,7 @@ public final class PlaybackPanel extends FrameLayout {
   @Override protected void onMeasure(int widthSpec,int heightSpec){
    int primary=primaryIndex();
    int side=slotsOnEachSide();
-   int size=Math.min(dp(44),MeasureSpec.getSize(widthSpec)/(side*2+1));
+   int size=cardButtonSize(MeasureSpec.getSize(widthSpec),side);
    for(int i=0;i<getChildCount();i++){
     View child=getChildAt(i);
     if(i==primary){
