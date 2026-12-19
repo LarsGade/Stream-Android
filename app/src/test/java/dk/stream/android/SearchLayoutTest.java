@@ -12,6 +12,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -170,6 +171,43 @@ public class SearchLayoutTest {
    assertEquals(View.VISIBLE,choices.getVisibility());
    ReflectionHelpers.callInstanceMethod(activity,"showFavorites");
    assertEquals(View.GONE,choices.getVisibility());
+  }
+ }
+
+ @Test public void tappingAnAudioFileInPodcastFavoritesUsesItsSavedPosition()throws Exception{
+  var context=RuntimeEnvironment.getApplication();
+  var episode=new LocalMedia("content://test/favorite-podcast-episode","Episode.mp3","audio/mpeg",false);
+  var library=new Library();
+  FavoriteLists.assignHome(library,FavoriteLists.of(episode),"Podcast");
+  PlaybackHistory.record(context,episode.uri,32000,120000,false,true);
+  var intent=new android.content.Intent(context,DrPodcastsActivity.class).putExtra("startupFavorites",true);
+  try(var controller=Robolectric.buildActivity(DrPodcastsActivity.class,intent).setup()){
+   DrPodcastsActivity activity=controller.get();
+   ReflectionHelpers.callInstanceMethod(activity,"readFavorites",ReflectionHelpers.ClassParameter.from(Library.class,library));
+   ReflectionHelpers.callInstanceMethod(activity,"filter");
+   android.view.ViewGroup content=activity.findViewById(android.R.id.content);
+   android.view.ViewGroup page=(android.view.ViewGroup)content.getChildAt(0);
+   ListView list=null;
+   for(int index=0;index<page.getChildCount();index++){
+    if(page.getChildAt(index) instanceof ListView episodes)list=episodes;
+   }
+   assertNotNull(list);
+   int row=-1;
+   for(int index=0;index<list.getAdapter().getCount();index++){
+    if(list.getAdapter().getItem(index) instanceof LocalMedia file&&episode.uri.equals(file.uri)){
+     row=index;
+     break;
+    }
+   }
+   assertTrue("Episode must be in the podcast list",row>=0);
+   list.performItemClick(null,row,list.getAdapter().getItemId(row));
+   var dialog=(androidx.appcompat.app.AlertDialog)org.robolectric.shadows.ShadowDialog.getLatestDialog();
+   assertNotNull("Selecting an episode with progress must show a dialog",dialog);
+   dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
+   org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+   var service=org.robolectric.Shadows.shadowOf(activity.getApplication()).getNextStartedService();
+   assertNotNull(service);
+   assertEquals(32000L,service.getLongExtra("position",-1));
   }
  }
 

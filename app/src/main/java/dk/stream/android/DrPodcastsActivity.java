@@ -727,13 +727,13 @@ public final class DrPodcastsActivity extends AppCompatActivity {
  }
 
  private void play(LocalMedia entry) {
-  PlaybackStartChoice.show(this,entry.displayName(),PlaybackHistory.resume(this,entry),
-   position->play(entry,position));
+  LocalMedia episode=entry.asPodcast();
+  PlaybackStartChoice.show(this,episode.displayName(),PlaybackHistory.resume(this,episode),
+   position->play(episode,position));
  }
 
  private void play(LocalMedia entry,long position) {
   PlaybackKeyboard.hide(this);
-  entry=entry.asPodcast();
   List<LocalMedia> queue = new ArrayList<>();
   for (int i = 0; i < results.getCount(); i++) {
    Object item = results.getItem(i);
