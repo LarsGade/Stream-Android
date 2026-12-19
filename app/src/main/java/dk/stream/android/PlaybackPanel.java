@@ -116,16 +116,15 @@ public final class PlaybackPanel extends FrameLayout {
   record.setImageTintMode(android.graphics.PorterDuff.Mode.SRC_ATOP);
   record.setImageTintList(PlaybackPressFeedback.colors(Color.TRANSPARENT));
   record.setVisibility(GONE);
-  rewind=button(buttons,R.drawable.ic_rewind_10,R.string.seek_back_10,()->skip(-1));
+  rewind=button(buttons,R.drawable.ic_transport_rewind_10,R.string.seek_back_10,()->skip(-1));
   play=button(buttons,R.drawable.ic_primary_play,R.string.play_action,actions::togglePlayback);
   buttons.setPrimary(play);
   play.setPadding(dp(14),dp(14),dp(14),dp(14));
   play.setImageTintList(android.content.res.ColorStateList.valueOf(Color.BLACK));
   play.setColorFilter(Color.BLACK,android.graphics.PorterDuff.Mode.SRC_IN);
   play.setBackground(getContext().getDrawable(R.drawable.widget_queue_play_background));
-  play.setScaleX(0.95f);
-  play.setScaleY(0.95f);
-  forward=button(buttons,R.drawable.ic_forward_10,R.string.seek_forward_10,()->skip(1));
+  play.setScaleType(ImageView.ScaleType.FIT_CENTER);
+  forward=button(buttons,R.drawable.ic_transport_forward_10,R.string.seek_forward_10,()->skip(1));
   fullscreen=button(buttons,R.drawable.ic_fullscreen,R.string.fullscreen_action,actions::toggleFullscreen);
   audioMode=button(buttons,R.drawable.ic_video_audio_only,R.string.video_audio_only,actions::toggleVideoPicture);
   audioMode.setTag(R.drawable.ic_video_audio_only);
@@ -496,12 +495,7 @@ public final class PlaybackPanel extends FrameLayout {
     ImageButton source=sources.get(index);
     ImageButton copy=copies.get(index);
     var drawable=source.getDrawable();
-    if(source==rewind||source==forward){
-     if(originals[index]!=drawable){
-      originals[index]=drawable;
-      copy.setImageResource(source==rewind?R.drawable.ic_transport_rewind_10:R.drawable.ic_transport_forward_10);
-     }
-    }else if(originals[index]!=drawable){
+    if(originals[index]!=drawable){
      originals[index]=drawable;
      if(drawable==null)copy.setImageDrawable(null);
      else if(drawable.getConstantState()!=null)
