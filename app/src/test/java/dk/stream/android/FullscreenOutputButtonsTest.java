@@ -84,7 +84,7 @@ public class FullscreenOutputButtonsTest {
   var context=new android.view.ContextThemeWrapper(RuntimeEnvironment.getApplication(),R.style.AppTheme);
   var mini=new RadioBar(context,()->{});
   var miniInfo=(android.widget.LinearLayout)mini.getChildAt(0);
-  assertEquals(4,miniInfo.getChildCount());
+  assertEquals(3,miniInfo.getChildCount());
 
   var bar=new RadioBar(context,()->{},null,()->{});
   var info=(android.widget.LinearLayout)bar.getChildAt(0);

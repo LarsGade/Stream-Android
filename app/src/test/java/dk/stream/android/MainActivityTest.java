@@ -658,7 +658,11 @@ public class MainActivityTest {
   assertEquals(View.GONE,panel.getVisibility());
   card.performClick();
   fullAudio=ReflectionHelpers.getField(activity,"fullscreenAudio");
-  ((View)ReflectionHelpers.getField(fullAudio,"showVideo")).performClick();
+  fullAudio.refresh();
+  View pictureButton=ReflectionHelpers.getField(fullAudio,"showVideo");
+  assertEquals(View.VISIBLE,pictureButton.getVisibility());
+  assertSame(ReflectionHelpers.getField(fullAudio,"audioControls"),pictureButton.getParent());
+  pictureButton.performClick();
   assertNull(ReflectionHelpers.getField(activity,"fullscreenAudio"));
   assertSame(host,panel.getParent());
   assertFalse(ReflectionHelpers.<Boolean>getField(activity,"videoAudioOnly"));

@@ -295,7 +295,11 @@ public final class MainActivity extends AppCompatActivity {
    @Override public void pickSubtitle(){pickSubtitleFile();}
    @Override public String programme(){return currentTvProgramme(null);}
    @Override public boolean audioModeAvailable(){return selected!=null&&player!=null&&connectedCast()==null&&!TvRecordingService.active();}
-   @Override public void playAudioOnly(){setVideoAudioOnly(true);}
+   @Override public boolean audioOnly(){return videoAudioOnly;}
+   @Override public void toggleVideoPicture(){
+    if(videoAudioOnly)restoreVideoPicture();
+    else setVideoAudioOnly(true);
+   }
    @Override public void openPlayingList(){MainActivity.this.openPlayingList();}
    @Override public boolean openPodcastList(String expectedKey){
     String key=expectedKey==null?PlaybackListOrigin.activeKey(MainActivity.this):expectedKey;
@@ -1011,11 +1015,7 @@ public final class MainActivity extends AppCompatActivity {
   return new RadioBar.VideoActions(){
    @Override public PlaybackPanel panel(){return playbackPanel;}
    @Override public boolean audioOnly(){return videoAudioOnly&&selected!=null&&player!=null;}
-   @Override public void showVideo(){
-    boolean openFullscreen=fullscreenAudio!=null||!onVideoPage();
-    setVideoAudioOnly(false);
-    if(openFullscreen)enterFullscreen();
-   }
+   @Override public void showVideo(){restoreVideoPicture();}
    @Override public String programme(Playlist.Channel parkedChannel){return currentTvProgramme(parkedChannel);}
    public boolean stop(){if(recordingBlocked())return false;stopPlaybackState();return true;}
    public boolean openPlayingList(){return MainActivity.this.openPlayingList();}
@@ -2451,6 +2451,11 @@ public final class MainActivity extends AppCompatActivity {
   } else if(player!=null) {if(player.getPlayWhenReady()) player.pause();else if(playbackPanel.liveChannel())goToLive();else {if(player.getPlaybackState()==Player.STATE_IDLE) player.prepare();player.play();}}
   else if(selected!=null) play(selected);
   playbackPanel.refresh();updateMiniPlayerParams();
+ }
+ private void restoreVideoPicture(){
+  boolean openFullscreen=fullscreenAudio!=null||!onVideoPage();
+  setVideoAudioOnly(false);
+  if(!videoAudioOnly&&openFullscreen)enterFullscreen();
  }
  private void setVideoAudioOnly(boolean enabled){
   if(videoAudioOnly==enabled||selected==null||player==null||connectedCast()!=null||recordingBlocked())return;

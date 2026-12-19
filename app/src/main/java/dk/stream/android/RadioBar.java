@@ -93,18 +93,7 @@ public final class RadioBar extends SwipePlaybackBar {
   castingStatus=new CastingStatus(context,true);
   labels.addView(castingStatus,new LayoutParams(-1,-2));
 
-  showVideo=new ImageButton(context);
-  showVideo.setImageResource(R.drawable.ic_video);
-  showVideo.setContentDescription(context.getString(R.string.video_show_picture));
-  showVideo.setBackgroundColor(Color.TRANSPARENT);
-  showVideo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-  showVideo.setPadding(dp(9),dp(9),dp(9),dp(9));
-  PlaybackPressFeedback.apply(showVideo);
-  showVideo.setVisibility(GONE);
-  showVideo.setOnClickListener(view->{if(video!=null)video.showVideo();});
-  LayoutParams showVideoPosition=new LayoutParams(dp(40),dp(48));
-  showVideoPosition.gravity=Gravity.TOP;
-  info.addView(showVideo,showVideoPosition);
+
   if(fullPlayer){
    LinearLayout outputs=new LinearLayout(context);
    outputs.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
@@ -158,6 +147,9 @@ public final class RadioBar extends SwipePlaybackBar {
   forward=button(controls,R.drawable.ic_transport_forward_10,getContext().getString(R.string.seek_forward_10),()->skip(1),false);
   next=button(controls,R.drawable.ic_transport_next,"Næste",()->move(1),false);
   repeat=button(controls,R.drawable.ic_transport_music_repeat,"Gentag",()->MusicTransport.toggleRepeat(localPlayer()),false);
+  showVideo=button(controls,R.drawable.ic_video,context.getString(R.string.video_show_picture),
+   ()->{if(video!=null)video.showVideo();},false);
+  showVideo.setVisibility(GONE);
   muteSpacing=new Space(context);
   controls.addView(muteSpacing,new LayoutParams(0,1,1));
   audioControls=controls;
@@ -289,7 +281,7 @@ public final class RadioBar extends SwipePlaybackBar {
   boolean podcast=sharedPodcastCover||OnlinePodcast.episode(mediaKey)||MediaFallback.podcast(podcastFile);
   if(podcast)fallback=R.drawable.ic_podcast_white;
   boolean audioOnly=!casting&&parked==null&&video!=null&&video.audioOnly();
-  showVideo.setVisibility(audioOnly?VISIBLE:GONE);
+  showVideo.setVisibility(audioOnly&&videoControls==null?VISIBLE:GONE);
   boolean shown=!title.isEmpty()&&(!casting||dismissedSelection!=CastPlayback.selection());
   setVisibility(shown?VISIBLE:GONE);
   setPreviewPlayer(shown&&!audioOnly&&!casting&&parked==null&&fallback==R.drawable.ic_video
@@ -317,9 +309,9 @@ public final class RadioBar extends SwipePlaybackBar {
   toggle.setImageResource(picture?R.drawable.ic_image:running?R.drawable.ic_primary_pause:R.drawable.ic_primary_play);
   toggle.setContentDescription(UiText.text(picture?"Vis billede":running?"Pause":"Afspil"));
   boolean music=SaavnMusic.is(mediaKey);
-  boolean videoContent=!audioOnly&&fallback==R.drawable.ic_video;
+  boolean videoContent=fallback==R.drawable.ic_video&&!audioOnly;
   refreshTimeline();
-  boolean useVideoControls=videoControls!=null&&videoContent;
+  boolean useVideoControls=videoControls!=null&&(videoContent||audioOnly);
   audioControls.setVisibility(useVideoControls?GONE:VISIBLE);
   if(videoControls!=null){
    videoControls.setVisibility(useVideoControls?VISIBLE:GONE);
@@ -403,7 +395,7 @@ public final class RadioBar extends SwipePlaybackBar {
   RemoteMediaClient remote=remote();
   Player player=remote==null?localPlayer():null;
   mute.setVisibility(picture?GONE:VISIBLE);
-  muteSpacing.setVisibility(mute.getVisibility());
+  muteSpacing.setVisibility(showVideo.getVisibility()==VISIBLE?GONE:mute.getVisibility());
   if(!picture)PlaybackMute.update(mute,CastPlayback.session(getContext()));
   boolean showAudio=!videoContent&&!picture;
   boolean hasQueue=showAudio&&(station!=null||remote!=null||player!=null||parked!=null&&parked.file!=null);

@@ -21,7 +21,8 @@ public final class PlaybackPanel extends FrameLayout {
   default boolean landscape(){return false;}
   default void rotateFullscreen(){}
   default boolean audioModeAvailable(){return false;}
-  default void playAudioOnly(){}
+  default boolean audioOnly(){return false;}
+  default void toggleVideoPicture(){}
   void togglePlayback();void toggleFullscreen();void volumeFailed();
   boolean playing();boolean fullscreen();CastSession castSession();default void openPlayingList(){}default boolean openPodcastList(String expectedKey){return false;}default FavoriteLists.Item downloadItem(){return null;}default boolean recordingAvailable(){return false;}default boolean recording(){return false;}default void toggleRecording(){}default boolean backupAvailable(){return false;}default void switchBackup(){}default boolean liveChannel(){return false;}default void goLive(){}default Object castCover(){return null;}default void chooseCast(){}default boolean pictureInPicture(){return false;}
  }
@@ -123,7 +124,7 @@ public final class PlaybackPanel extends FrameLayout {
   play.setScaleY(0.95f);
   forward=button(buttons,R.drawable.ic_forward_10,R.string.seek_forward_10,()->skip(1));
   fullscreen=button(buttons,R.drawable.ic_fullscreen,R.string.fullscreen_action,actions::toggleFullscreen);
-  audioMode=button(buttons,R.drawable.ic_video_audio_only,R.string.video_audio_only,actions::playAudioOnly);
+  audioMode=button(buttons,R.drawable.ic_video,R.string.video_audio_only,actions::toggleVideoPicture);
   audioMode.setVisibility(GONE);
   progress=new LinearLayout(context);progress.setGravity(Gravity.CENTER_VERTICAL);progress.setPadding(dp(8),0,dp(8),0);controls.addView(progress,new LinearLayout.LayoutParams(-1,dp(44)));
   time=new TextView(context);time.setTextColor(Color.LTGRAY);time.setTextSize(11);progress.addView(time);
@@ -421,6 +422,7 @@ public final class PlaybackPanel extends FrameLayout {
  }
  private void refreshButtons(){
   audioMode.setVisibility(actions.audioModeAvailable()?VISIBLE:GONE);
+  audioMode.setContentDescription(getContext().getString(actions.audioOnly()?R.string.video_show_picture:R.string.video_audio_only));
   backup.setVisibility(actions.backupAvailable()?VISIBLE:GONE);
   record.setVisibility(actions.recordingAvailable()?VISIBLE:GONE);record.setImageResource(actions.recording()?R.drawable.ic_record_stop:R.drawable.ic_record);record.setContentDescription(getContext().getString(actions.recording()?R.string.stop_recording:R.string.record_tv));
   boolean playing=actions.playing();
