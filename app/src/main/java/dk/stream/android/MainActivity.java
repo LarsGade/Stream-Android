@@ -296,10 +296,7 @@ public final class MainActivity extends AppCompatActivity {
    @Override public String programme(){return currentTvProgramme(null);}
    @Override public boolean audioModeAvailable(){return selected!=null&&player!=null&&connectedCast()==null&&!TvRecordingService.active();}
    @Override public boolean audioOnly(){return videoAudioOnly;}
-   @Override public void toggleVideoPicture(){
-    if(videoAudioOnly)restoreVideoPicture();
-    else setVideoAudioOnly(true);
-   }
+   @Override public void toggleVideoPicture(){confirmVideoPictureSwitch();}
    @Override public void openPlayingList(){MainActivity.this.openPlayingList();}
    @Override public boolean openPodcastList(String expectedKey){
     String key=expectedKey==null?PlaybackListOrigin.activeKey(MainActivity.this):expectedKey;
@@ -1015,7 +1012,7 @@ public final class MainActivity extends AppCompatActivity {
   return new RadioBar.VideoActions(){
    @Override public PlaybackPanel panel(){return playbackPanel;}
    @Override public boolean audioOnly(){return videoAudioOnly&&selected!=null&&player!=null;}
-   @Override public void showVideo(){restoreVideoPicture();}
+   @Override public void showVideo(){confirmVideoPictureSwitch();}
    @Override public String programme(Playlist.Channel parkedChannel){return currentTvProgramme(parkedChannel);}
    public boolean stop(){if(recordingBlocked())return false;stopPlaybackState();return true;}
    public boolean openPlayingList(){return MainActivity.this.openPlayingList();}
@@ -2452,7 +2449,23 @@ public final class MainActivity extends AppCompatActivity {
   else if(selected!=null) play(selected);
   playbackPanel.refresh();updateMiniPlayerParams();
  }
+ private void confirmVideoPictureSwitch(){
+  if(selected==null||player==null||connectedCast()!=null||recordingBlocked())return;
+  String currentUrl=selected.url;
+  Player currentPlayer=player;
+  boolean onlyAudio=videoAudioOnly;
+  new AlertDialog.Builder(this)
+   .setTitle(onlyAudio?R.string.confirm_video_and_audio:R.string.confirm_video_audio_only)
+   .setNegativeButton(android.R.string.cancel,null)
+   .setPositiveButton(android.R.string.ok,(dialog,which)->{
+    if(isFinishing()||isDestroyed()||selected==null||!currentUrl.equals(selected.url)
+      ||player!=currentPlayer||videoAudioOnly!=onlyAudio)return;
+    if(onlyAudio)restoreVideoPicture();
+    else setVideoAudioOnly(true);
+   }).show();
+ }
  private void restoreVideoPicture(){
+  if(connectedCast()!=null||recordingBlocked())return;
   boolean openFullscreen=fullscreenAudio!=null||!onVideoPage();
   setVideoAudioOnly(false);
   if(!videoAudioOnly&&openFullscreen)enterFullscreen();

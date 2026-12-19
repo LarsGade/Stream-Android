@@ -251,4 +251,6 @@
  <string name="video_orientation_portrait">Skift til stående</string>
  <string name="playback_continue">Fortsæt</string>
  <string name="playback_restart">Start forfra</string>
+ <string name="confirm_video_audio_only">Vil du skifte til kun lyd?</string>
+ <string name="confirm_video_and_audio">Vil du skifte til video og lyd?</string>
 </resources>

@@ -518,6 +518,13 @@ public class MainActivityTest {
   server.enqueue(new MockResponse().setResponseCode(404));ReflectionHelpers.callInstanceMethod(activity,"play",ReflectionHelpers.ClassParameter.from(Playlist.Channel.class,next));
   assertEquals(0,storage.saved.lastPlayedPosition);assertEquals(next.url,storage.saved.lastPlayed.url);
  }
+ private void confirmVideoSwitch(int question){
+  AlertDialog confirmation=dialog();
+  assertTrue(views(confirmation.getWindow().getDecorView(),TextView.class).stream()
+   .anyMatch(label->activity.getString(question).contentEquals(label.getText())));
+  confirmation.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+  Shadows.shadowOf(Looper.getMainLooper()).idle();
+ }
  @Test public void audioOnlyModeKeepsThePlayerAndRestoresVideo(){
   startTestPlayback();
   androidx.media3.exoplayer.ExoPlayer player=ReflectionHelpers.getField(activity,"player");
@@ -525,14 +532,22 @@ public class MainActivityTest {
   long position=player.getCurrentPosition();
   View audio=ReflectionHelpers.getField(panel,"audioMode");
   audio.performClick();
+  dialog().getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+  Shadows.shadowOf(Looper.getMainLooper()).idle();
+  assertFalse(player.getTrackSelectionParameters().disabledTrackTypes.contains(androidx.media3.common.C.TRACK_TYPE_VIDEO));
+  audio.performClick();
+  confirmVideoSwitch(R.string.confirm_video_audio_only);
   assertTrue(player.getTrackSelectionParameters().disabledTrackTypes.contains(androidx.media3.common.C.TRACK_TYPE_VIDEO));
   assertEquals(View.GONE,panel.getVisibility());
   assertSame(player,ReflectionHelpers.getField(activity,"player"));
   assertEquals(position,player.getCurrentPosition());
   RadioBar card=ReflectionHelpers.getField(activity,"miniBar");
-  View video=ReflectionHelpers.getField(card,"showVideo");
+  card.refresh();
+  View controls=ReflectionHelpers.getField(card,"videoControls");
+  View video=control(controls,R.string.video_show_picture);
   assertEquals(View.VISIBLE,video.getVisibility());
   video.performClick();
+  confirmVideoSwitch(R.string.confirm_video_and_audio);
   assertFalse(player.getTrackSelectionParameters().disabledTrackTypes.contains(androidx.media3.common.C.TRACK_TYPE_VIDEO));
   assertEquals(View.VISIBLE,panel.getVisibility());
   assertSame(player,ReflectionHelpers.getField(activity,"player"));
@@ -602,6 +617,7 @@ public class MainActivityTest {
   startTestPlayback();
   PlaybackPanel panel=ReflectionHelpers.getField(activity,"playbackPanel");
   ((View)ReflectionHelpers.getField(panel,"audioMode")).performClick();
+  confirmVideoSwitch(R.string.confirm_video_audio_only);
   androidx.media3.exoplayer.ExoPlayer player=ReflectionHelpers.getField(activity,"player");
   activity.onPause();
   assertTrue(player.getPlayWhenReady());
@@ -645,6 +661,7 @@ public class MainActivityTest {
   startTestPlayback();
   PlaybackPanel panel=ReflectionHelpers.getField(activity,"playbackPanel");
   ((View)ReflectionHelpers.getField(panel,"audioMode")).performClick();
+  confirmVideoSwitch(R.string.confirm_video_audio_only);
   RadioBar card=ReflectionHelpers.getField(activity,"miniBar");
   card.performClick();
   RadioBar fullAudio=ReflectionHelpers.getField(activity,"fullscreenAudio");
@@ -663,6 +680,7 @@ public class MainActivityTest {
   assertEquals(View.VISIBLE,pictureButton.getVisibility());
   assertSame(ReflectionHelpers.getField(fullAudio,"audioControls"),pictureButton.getParent());
   pictureButton.performClick();
+  confirmVideoSwitch(R.string.confirm_video_and_audio);
   assertNull(ReflectionHelpers.getField(activity,"fullscreenAudio"));
   assertSame(host,panel.getParent());
   assertFalse(ReflectionHelpers.<Boolean>getField(activity,"videoAudioOnly"));

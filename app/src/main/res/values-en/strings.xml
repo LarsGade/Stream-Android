@@ -276,4 +276,6 @@
  <string name="video_orientation_portrait">Switch to portrait</string>
  <string name="playback_continue">Resume</string>
  <string name="playback_restart">Start over</string>
+ <string name="confirm_video_audio_only">Switch to audio only?</string>
+ <string name="confirm_video_and_audio">Switch to video and audio?</string>
 </resources>
