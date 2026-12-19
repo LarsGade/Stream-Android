@@ -2,7 +2,6 @@ package dk.stream.android;
 
 import android.content.Context;
 import android.graphics.Color;
-import android.media.AudioManager;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -55,22 +54,20 @@ public final class PlaybackPanel extends FrameLayout {
   }
  };}
  private final Actions actions;
- private final AudioManager audio;
  private final ImageButton play,mute,fullscreen,settings,back,rotate,rewind,forward,audioMode;
  private final SeekBar timeline;
  private final TextView title,programme,time;
  private boolean liveWasPaused;private long liveBaseline=androidx.media3.common.C.TIME_UNSET;
- private int restoreVolume;
  private final LinearLayout controls,outputs,buttons,progress;
  private final CastOutputButton castOutput;
  private boolean fullscreenMode,tracking;private int outputCutoutTop,outputCutoutRight;
  private final Runnable hideControls=()->hideControls();
  private final Runnable progressTick=new Runnable() {
-  @Override public void run() {if(controls.getVisibility()==VISIBLE) {refreshProgress();postDelayed(this,500);}}
+  @Override public void run() {if(controls.getVisibility()==VISIBLE) {PlaybackMute.update(mute,actions.castSession());refreshProgress();postDelayed(this,500);}}
  };
  private ImageButton backup,record;
  public PlaybackPanel(Context context,Actions actions) {
-  super(context);this.actions=actions;audio=(AudioManager)context.getSystemService(Context.AUDIO_SERVICE);setBackgroundColor(Color.BLACK);
+  super(context);this.actions=actions;setBackgroundColor(Color.BLACK);
   video=new PlayerView(context);video.setUseController(false);video.setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER);
   addView(video,new FrameLayout.LayoutParams(-1,-1));
   externalCues=new androidx.media3.ui.SubtitleView(context);
@@ -161,7 +158,7 @@ public final class PlaybackPanel extends FrameLayout {
    rotatePosition.setMarginStart(dp(56)+cutout.left);rotatePosition.topMargin=dp(8)+cutout.top;
    rotate.setLayoutParams(rotatePosition);outputCutoutTop=cutout.top;outputCutoutRight=cutout.right;positionOutputs();return insets;
   });
-  restoreVolume=Math.max(1,audio.getStreamVolume(AudioManager.STREAM_MUSIC));hideControls();refresh();setVisibility(GONE);
+  hideControls();refresh();setVisibility(GONE);
  }
  @Override protected void onMeasure(int widthSpec,int heightSpec) {
   if(!fullscreenMode && MeasureSpec.getMode(heightSpec)!=MeasureSpec.EXACTLY) heightSpec=MeasureSpec.makeMeasureSpec(dp(210),MeasureSpec.EXACTLY);
@@ -430,12 +427,7 @@ public final class PlaybackPanel extends FrameLayout {
   play.setImageResource(playing?R.drawable.ic_primary_pause:R.drawable.ic_primary_play);
   play.setContentDescription(getContext().getString(playing?R.string.pause_action:R.string.play_action));
   fullscreen.setEnabled(true);fullscreen.setImageResource(actions.fullscreen()?R.drawable.ic_fullscreen_exit:R.drawable.ic_fullscreen);fullscreen.setContentDescription(getContext().getString(actions.fullscreen()?R.string.exit_fullscreen:R.string.fullscreen_action));
-  try {
-   CastSession session=actions.castSession();int level;
-   if(session!=null) {level=session.isMute()?0:(int)Math.round(session.getVolume()*100);mute.setEnabled(true);}
-   else {level=audio.getStreamVolume(AudioManager.STREAM_MUSIC);mute.setEnabled(!audio.isVolumeFixed());}
-   mute.setImageResource(level==0?R.drawable.ic_mute:R.drawable.ic_volume);mute.setContentDescription(getContext().getString(level==0?R.string.unmute_action:R.string.mute_action));
-  } catch(IllegalStateException e) {actions.volumeFailed();}
+  PlaybackMute.update(mute,actions.castSession());
   var remote=actions.castSession()==null?null:actions.castSession().getRemoteMediaClient();
   settings.setEnabled(playbackPlayer()!=null||remote!=null&&remote.getMediaInfo()!=null);
   refreshRecording();
@@ -467,6 +459,7 @@ public final class PlaybackPanel extends FrameLayout {
      if(source==settings)showSettings(view);
      else if(source==fullscreen)openFullscreen.run();
      else if(source==play)togglePlayback.run();
+     else if(source==mute){toggleMute();PlaybackMute.update(copy,actions.castSession());}
      else source.performClick();
     });
     copies.add(copy);
@@ -479,7 +472,8 @@ public final class PlaybackPanel extends FrameLayout {
     ImageButton source=sources.get(index);
     ImageButton copy=copies.get(index);
     var drawable=source.getDrawable();
-    if(source==rewind||source==forward){
+    if(source==mute)PlaybackMute.update(copy,actions.castSession());
+    else if(source==rewind||source==forward){
      if(originals[index]!=drawable){
       originals[index]=drawable;
       copy.setImageResource(source==rewind?R.drawable.ic_transport_rewind_10:R.drawable.ic_transport_forward_10);
@@ -561,9 +555,7 @@ public final class PlaybackPanel extends FrameLayout {
   refreshExternalCues();refreshProgress();
  }
  public void toggleMute() {
-  try {
-   CastSession session=actions.castSession();if(session!=null) session.setMute(!session.isMute());
-   else {int current=audio.getStreamVolume(AudioManager.STREAM_MUSIC);if(current>0) {restoreVolume=current;audio.setStreamVolume(AudioManager.STREAM_MUSIC,0,0);} else audio.setStreamVolume(AudioManager.STREAM_MUSIC,Math.min(audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC),Math.max(1,restoreVolume)),0);}refresh();
-  } catch(java.io.IOException|IllegalStateException|SecurityException e) {actions.volumeFailed();}
+  PlaybackMute.toggle(getContext(),actions.castSession());
+  PlaybackMute.update(mute,actions.castSession());
  }
 }

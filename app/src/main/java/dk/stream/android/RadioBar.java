@@ -27,9 +27,10 @@ public final class RadioBar extends SwipePlaybackBar {
   @Override public void onVideoSizeChanged(VideoSize size){resizePreview(size);}
  };
  private final PlaybackCoverState coverState=new PlaybackCoverState();
- private final ImageButton toggle,previous,next,shuffle,repeat,rewind,forward,showVideo;
+ private final ImageButton mute,toggle,previous,next,shuffle,repeat,rewind,forward,showVideo;
  private final SeekBar timeline;
  private final LinearLayout audioControls;
+ private final Space muteSpacing;
  private final PlaybackPanel.CardControls videoControls;
  private final LinearLayout times;
  private final TextView elapsed,total;
@@ -148,6 +149,8 @@ public final class RadioBar extends SwipePlaybackBar {
   LinearLayout controls=new LinearLayout(context);
   controls.setGravity(Gravity.CENTER);
   addView(controls,new LayoutParams(-1,-2));
+  mute=button(controls,R.drawable.ic_volume,context.getString(R.string.mute_action),
+   ()->PlaybackMute.toggle(context,CastPlayback.session(context)),false);
   shuffle=button(controls,R.drawable.ic_music_shuffle,"Bland rækkefølgen",()->MusicTransport.toggleShuffle(localPlayer()),false);
   previous=button(controls,R.drawable.ic_transport_previous,"Forrige",()->move(-1),false);
   rewind=button(controls,R.drawable.ic_transport_rewind_10,getContext().getString(R.string.seek_back_10),()->skip(-1),false);
@@ -155,6 +158,8 @@ public final class RadioBar extends SwipePlaybackBar {
   forward=button(controls,R.drawable.ic_transport_forward_10,getContext().getString(R.string.seek_forward_10),()->skip(1),false);
   next=button(controls,R.drawable.ic_transport_next,"Næste",()->move(1),false);
   repeat=button(controls,R.drawable.ic_transport_music_repeat,"Gentag",()->MusicTransport.toggleRepeat(localPlayer()),false);
+  muteSpacing=new Space(context);
+  controls.addView(muteSpacing,new LayoutParams(0,1,1));
   audioControls=controls;
   PlaybackPanel panel=video==null?null:video.panel();
   videoControls=panel==null||fullPlayer?null:panel.new CardControls(context,this::open,this::transport);
@@ -397,6 +402,9 @@ public final class RadioBar extends SwipePlaybackBar {
  private void refreshTransport(RadioStation station,boolean music,boolean picture,boolean videoContent,boolean liveChannel){
   RemoteMediaClient remote=remote();
   Player player=remote==null?localPlayer():null;
+  mute.setVisibility(picture?GONE:VISIBLE);
+  muteSpacing.setVisibility(mute.getVisibility());
+  if(!picture)PlaybackMute.update(mute,CastPlayback.session(getContext()));
   boolean showAudio=!videoContent&&!picture;
   boolean hasQueue=showAudio&&(station!=null||remote!=null||player!=null||parked!=null&&parked.file!=null);
   boolean file=!picture&&station==null&&!liveChannel;
