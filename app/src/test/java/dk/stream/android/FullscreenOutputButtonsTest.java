@@ -27,27 +27,6 @@ public class FullscreenOutputButtonsTest {
   badge.show(false,false);
   assertEquals(View.GONE,badge.getVisibility());
  }
- @Test public void muteIconFollowsTheActualMediaVolume(){
-  var context=RuntimeEnvironment.getApplication();
-  var audio=context.getSystemService(android.media.AudioManager.class);
-  int stream=android.media.AudioManager.STREAM_MUSIC;
-  var button=new android.widget.ImageButton(context);
-  audio.setStreamVolume(stream,4,0);
-  PlaybackMute.update(button,null);
-  assertEquals(context.getString(R.string.mute_action),button.getContentDescription());
-
-  PlaybackMute.toggle(context,null);
-  PlaybackMute.update(button,null);
-  assertEquals(context.getString(R.string.unmute_action),button.getContentDescription());
-
-  PlaybackMute.toggle(context,null);
-  PlaybackMute.update(button,null);
-  assertEquals(4,audio.getStreamVolume(stream));
-  assertEquals(context.getString(R.string.mute_action),button.getContentDescription());
-  audio.setStreamVolume(stream,0,0);
-  PlaybackMute.update(button,null);
-  assertEquals(context.getString(R.string.unmute_action),button.getContentDescription());
- }
  @Test public void castMediaCardOpensStreamsFullscreenPlayer(){
   var context=RuntimeEnvironment.getApplication();
   var intent=org.robolectric.Shadows.shadowOf(PlaybackNotices.openCast(context)).getSavedIntent();

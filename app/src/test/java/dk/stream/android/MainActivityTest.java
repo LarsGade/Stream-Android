@@ -729,20 +729,7 @@ public class MainActivityTest {
   panel.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
    View.MeasureSpec.makeMeasureSpec(360,View.MeasureSpec.EXACTLY));
   panel.layout(0,0,width,360);
-  int previousCenter=-1,spacing=0;
-  for(int index=0;index<row.getChildCount();index++){
-   View button=row.getChildAt(index);
-   if(button.getVisibility()==View.GONE)continue;
-   int center=(button.getLeft()+button.getRight())/2;
-   if(previousCenter>=0){
-    int gap=center-previousCenter;
-    if(spacing==0)spacing=gap;
-    else assertEquals(spacing,gap,1);
-   }
-   previousCenter=center;
-  }
-  assertTrue(spacing>0);
-  return spacing;
+  return Math.round(assertEvenIconGaps(row,ReflectionHelpers.getField(panel,"play")));
  }
 
  @Test public void exitingFullscreenOnRadioReturnsVideoToCard(){
@@ -836,32 +823,51 @@ public class MainActivityTest {
    if(button.getLeft()<play.getLeft())left++;else right++;
   }
   assertTrue(Math.abs(left-right)<=1);
-  int previousCenter=-1,spacing=0;
-  for(int i=0;i<card.getChildCount();i++){
-   View button=card.getChildAt(i);
-   if(button.getVisibility()!=View.VISIBLE)continue;
-   int center=(button.getLeft()+button.getRight())/2;
-   if(previousCenter>=0){
-    int gap=center-previousCenter;
-    if(spacing==0)spacing=gap;
-    else assertEquals(spacing,gap,1);
-   }
-   previousCenter=center;
-  }
-  assertTrue(spacing>0);
+  assertEvenIconGaps(card,play);
  }
- @Test public void playStaysCenteredWithAnExtraButtonOnOneSide(){
+ private static float assertEvenIconGaps(LinearLayout row,View play){
+  assertEquals(row.getWidth()/2f,(play.getLeft()+play.getRight())/2f,0.5f);
+  Float previousRight=null,expectedGap=null;
+  for(int i=0;i<row.getChildCount();i++){
+   View button=row.getChildAt(i);
+   if(button.getVisibility()!=View.VISIBLE)continue;
+   float center=(button.getLeft()+button.getRight())/2f;
+   float halfWidth=button.getWidth()*button.getScaleX()/2f;
+   float left=center+(button instanceof PlaybackControlIcon icon?icon.inkEdge(false):-halfWidth);
+   if(previousRight!=null){
+    float gap=left-previousRight;
+    if(expectedGap==null)expectedGap=gap;
+    else assertEquals(expectedGap,gap,1.1f);
+   }
+   previousRight=center+(button instanceof PlaybackControlIcon icon?icon.inkEdge(true):halfWidth);
+  }
+  assertNotNull(expectedGap);
+  assertTrue(expectedGap>0);
+  return expectedGap;
+ }
+ @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+ @Test public void playStaysCenteredWithEqualVisibleGapsAndAnExtraButtonOnOneSide(){
   var row=new PlaybackControlRow(activity);
   View play=new View(activity);
-  for(View button:List.of(new View(activity),play,new View(activity),new View(activity)))
-   row.addView(button,new LinearLayout.LayoutParams(40,40));
+  var previous=new PlaybackControlIcon(activity);
+  previous.setImageResource(R.drawable.ic_transport_previous);
+  var forward=new PlaybackControlIcon(activity);
+  forward.setImageResource(R.drawable.ic_transport_forward_10);
+  var next=new PlaybackControlIcon(activity);
+  next.setImageResource(R.drawable.ic_transport_next);
+  for(View button:List.of(previous,play,forward,next)){
+   row.addView(button,new LinearLayout.LayoutParams(button==play?56:0,56,button==play?0:1));
+  }
   row.setPrimary(play);
-  row.measure(View.MeasureSpec.makeMeasureSpec(280,View.MeasureSpec.EXACTLY),
-   View.MeasureSpec.makeMeasureSpec(40,View.MeasureSpec.EXACTLY));
-  row.layout(0,0,280,40);
-  assertEquals(140,(play.getLeft()+play.getRight())/2);
-  for(int i=1;i<row.getChildCount();i++)
-   assertEquals(60,row.getChildAt(i).getLeft()-row.getChildAt(i-1).getLeft());
+  row.measure(View.MeasureSpec.makeMeasureSpec(240,View.MeasureSpec.EXACTLY),
+   View.MeasureSpec.makeMeasureSpec(56,View.MeasureSpec.EXACTLY));
+  row.layout(0,0,240,56);
+  assertTrue(forward.inkEdge(true)-forward.inkEdge(false)<next.inkEdge(true)-next.inkEdge(false));
+  assertEvenIconGaps(row,play);
+  for(int i=0;i<row.getChildCount();i++){
+   View button=row.getChildAt(i);
+   if(button!=play)assertEquals(30,button.getWidth()-button.getPaddingLeft()-button.getPaddingRight());
+  }
  }
  @Test public void tappingFullscreenCastCoverShowsPlaybackControls(){
   PlaybackPanel panel=ReflectionHelpers.getField(activity,"playbackPanel");
@@ -937,14 +943,16 @@ public class MainActivityTest {
   assertFalse(ReflectionHelpers.<Boolean>getField(activity,"fullscreen"));assertSame(player,ReflectionHelpers.getField(activity,"player"));
   assertSame(ReflectionHelpers.getField(activity,"content"),panel.getParent());
  }
- @Test public void deviceMusicStreamAndMuteWorkWithoutVolumeSlider() {
+ @Test public void videoControlsUseDeviceMusicStreamWithoutMuteOrVolumeSlider() {
   startTestPlayback();PlaybackPanel panel=ReflectionHelpers.getField(activity,"playbackPanel");
   android.media.AudioManager audio=(android.media.AudioManager)activity.getSystemService(android.content.Context.AUDIO_SERVICE);
   panel.video.performClick();audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC,3,0);panel.refresh();
   assertEquals(android.media.AudioManager.STREAM_MUSIC,activity.getVolumeControlStream());
   assertEquals(1,views(panel,SeekBar.class).size()); // Only the playback timeline remains.
-  control(panel,R.string.mute_action).performClick();assertEquals(0,audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC));
-  control(panel,R.string.unmute_action).performClick();assertEquals(3,audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC));
+  for(android.widget.ImageButton button:views(panel,android.widget.ImageButton.class)){
+   assertNotEquals(activity.getString(R.string.mute_action),button.getContentDescription());
+   assertNotEquals(activity.getString(R.string.unmute_action),button.getContentDescription());
+  }
  }
  @Test public void fullscreenVideoUsesWholeViewportAndHidesControlsAutomatically() {
   startTestPlayback();PlaybackPanel panel=ReflectionHelpers.getField(activity,"playbackPanel");

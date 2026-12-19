@@ -56,16 +56,17 @@ public final class PlaybackPanel extends FrameLayout {
   }
  };}
  private final Actions actions;
- private final ImageButton play,mute,fullscreen,settings,back,rotate,rewind,forward,audioMode;
+ private final ImageButton play,fullscreen,settings,back,rotate,rewind,forward,audioMode;
  private final SeekBar timeline;
  private final TextView title,programme,time;
  private boolean liveWasPaused;private long liveBaseline=androidx.media3.common.C.TIME_UNSET;
- private final LinearLayout controls,outputs,buttons,progress;
+ private final LinearLayout controls,outputs,progress;
+ private final PlaybackControlRow buttons;
  private final CastOutputButton castOutput;
  private boolean fullscreenMode,tracking;private int outputCutoutTop,outputCutoutRight;
  private final Runnable hideControls=()->hideControls();
  private final Runnable progressTick=new Runnable() {
-  @Override public void run() {if(controls.getVisibility()==VISIBLE) {PlaybackMute.update(mute,actions.castSession());refreshProgress();postDelayed(this,500);}}
+  @Override public void run() {if(controls.getVisibility()==VISIBLE) {refreshProgress();postDelayed(this,500);}}
  };
  private ImageButton backup,record;
  public PlaybackPanel(Context context,Actions actions) {
@@ -105,10 +106,9 @@ public final class PlaybackPanel extends FrameLayout {
   PlaybackBarTitle.enable(programme);
   programme.setVisibility(GONE);
   controls.addView(programme);
-  buttons=new LinearLayout(context);
+  buttons=new PlaybackControlRow(context);
   buttons.setGravity(Gravity.CENTER);
   controls.addView(buttons,new LinearLayout.LayoutParams(-1,dp(60)));
-  mute=button(buttons,R.drawable.ic_volume,R.string.mute_action,this::toggleMute);
   backup=button(buttons,R.drawable.ic_tv_backup,R.string.tv_backup_next,actions::switchBackup);
   backup.setVisibility(GONE);
   record=button(buttons,R.drawable.ic_record,R.string.record_tv,actions::toggleRecording);
@@ -117,6 +117,7 @@ public final class PlaybackPanel extends FrameLayout {
   record.setVisibility(GONE);
   rewind=button(buttons,R.drawable.ic_rewind_10,R.string.seek_back_10,()->skip(-1));
   play=button(buttons,R.drawable.ic_primary_play,R.string.play_action,actions::togglePlayback);
+  buttons.setPrimary(play);
   play.setPadding(dp(14),dp(14),dp(14),dp(14));
   play.setImageTintList(android.content.res.ColorStateList.valueOf(Color.BLACK));
   play.setColorFilter(Color.BLACK,android.graphics.PorterDuff.Mode.SRC_IN);
@@ -135,8 +136,7 @@ public final class PlaybackPanel extends FrameLayout {
    public void onStartTrackingTouch(SeekBar bar) {tracking=true;removeCallbacks(hideControls);}
    public void onStopTrackingTouch(SeekBar bar) {tracking=false;scheduleHide();}
   });
-  settings=new ImageButton(context);settings.setImageResource(R.drawable.ic_settings);settings.setImageTintList(android.content.res.ColorStateList.valueOf(Color.LTGRAY));settings.setBackgroundColor(Color.TRANSPARENT);PlaybackPressFeedback.apply(settings);settings.setContentDescription(context.getString(R.string.player_settings));settings.setPadding(dp(8),dp(8),dp(8),dp(8));buttons.addView(settings,new LinearLayout.LayoutParams(0,dp(44)));settings.setOnClickListener(this::showSettings);
-  for(ImageButton control:videoButtons())if(control!=play)PlaybackControlIcon.apply(control);
+  settings=new PlaybackControlIcon(context);settings.setImageResource(R.drawable.ic_settings);settings.setImageTintList(android.content.res.ColorStateList.valueOf(Color.LTGRAY));settings.setBackgroundColor(Color.TRANSPARENT);PlaybackPressFeedback.apply(settings);settings.setContentDescription(context.getString(R.string.player_settings));buttons.addView(settings,new LinearLayout.LayoutParams(0,dp(44)));settings.setOnClickListener(this::showSettings);
   addView(controls,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
   controls.addOnLayoutChangeListener((view,left,top,right,bottom,oldLeft,oldTop,oldRight,oldBottom)->
    positionCastingStatus());
@@ -166,22 +166,19 @@ public final class PlaybackPanel extends FrameLayout {
  @Override protected void onMeasure(int widthSpec,int heightSpec) {
   if(!fullscreenMode && MeasureSpec.getMode(heightSpec)!=MeasureSpec.EXACTLY) heightSpec=MeasureSpec.makeMeasureSpec(dp(210),MeasureSpec.EXACTLY);
   int available=Math.max(0,MeasureSpec.getSize(widthSpec)-controls.getPaddingLeft()-controls.getPaddingRight());
-  int slotWidth=balancedSlots(buttons,play,available,dp(fullscreenMode?66:56));
+  int slotWidth=Math.min(dp(fullscreenMode?66:56),available/(2*buttons.slotsOnEachSide()+1));
   for(int index=0;index<buttons.getChildCount();index++){
    View button=buttons.getChildAt(index);
    LinearLayout.LayoutParams position=(LinearLayout.LayoutParams)button.getLayoutParams();
    int diameter=Math.min(dp(56),slotWidth);
    position.width=button==play?diameter:slotWidth;
    position.height=button==play?diameter:dp(44);
-   // Reserve one equal-width slot for the round button, including its side margins.
-   int extra=slotWidth-position.width;
-   position.leftMargin=extra/2;
-   position.rightMargin=extra-position.leftMargin;
+
   }
   super.onMeasure(widthSpec,heightSpec);
  }
  private java.util.List<ImageButton> videoButtons(){
-  return java.util.List.of(mute,backup,record,rewind,play,forward,fullscreen,audioMode,settings);
+  return java.util.List.of(backup,record,rewind,play,forward,fullscreen,audioMode,settings);
  }
  private static void distributeButtons(LinearLayout row,java.util.List<ImageButton> order,ImageButton primary){
   var before=new java.util.ArrayList<ImageButton>();
@@ -204,25 +201,9 @@ public final class PlaybackPanel extends FrameLayout {
    break;
   }
  }
- private static int balancedSlots(LinearLayout row,View primary,int available,int maxWidth){
-  int before=0,after=0;
-  boolean passedPrimary=false;
-  for(int index=0;index<row.getChildCount();index++){
-   View child=row.getChildAt(index);
-   if(child==primary)passedPrimary=true;
-   else if(child.getVisibility()!=GONE){
-    if(passedPrimary)after++;
-    else before++;
-   }
-  }
-  int side=Math.max(before,after);
-  int slot=Math.min(maxWidth,available/(side*2+1));
-  row.setPaddingRelative((side-before)*slot,0,(side-after)*slot,0);
-  return slot;
- }
  private int dp(int value) {return Math.round(value*getResources().getDisplayMetrics().density);}
  private ImageButton button(LinearLayout row,int icon,int label,Runnable click) {
-  ImageButton button=new ImageButton(getContext());button.setImageResource(icon);button.setContentDescription(getContext().getString(label));button.setPadding(dp(8),dp(8),dp(8),dp(8));button.setBackgroundColor(Color.TRANSPARENT);PlaybackPressFeedback.apply(button);
+  ImageButton button=icon==R.drawable.ic_primary_play?new ImageButton(getContext()):new PlaybackControlIcon(getContext());button.setImageResource(icon);button.setContentDescription(getContext().getString(label));button.setBackgroundColor(Color.TRANSPARENT);PlaybackPressFeedback.apply(button);
   row.addView(button,new LinearLayout.LayoutParams(0,dp(44)));button.setOnClickListener(view->{click.run();if(controlsVisible()) scheduleHide();});return button;
  }
  public void setTitle(CharSequence name) {if(!android.text.TextUtils.equals(title.getText(),name)){liveWasPaused=false;liveBaseline=androidx.media3.common.C.TIME_UNSET;}title.setText(name);}
@@ -445,7 +426,7 @@ public final class PlaybackPanel extends FrameLayout {
   play.setImageResource(playing?R.drawable.ic_primary_pause:R.drawable.ic_primary_play);
   play.setContentDescription(getContext().getString(playing?R.string.pause_action:R.string.play_action));
   fullscreen.setEnabled(true);fullscreen.setImageResource(actions.fullscreen()?R.drawable.ic_fullscreen_exit:R.drawable.ic_fullscreen);fullscreen.setContentDescription(getContext().getString(actions.fullscreen()?R.string.exit_fullscreen:R.string.fullscreen_action));
-  PlaybackMute.update(mute,actions.castSession());
+
   var remote=actions.castSession()==null?null:actions.castSession().getRemoteMediaClient();
   settings.setEnabled(playbackPlayer()!=null||remote!=null&&remote.getMediaInfo()!=null);
   refreshRecording();
@@ -469,16 +450,14 @@ public final class PlaybackPanel extends FrameLayout {
    super(context);
    setGravity(Gravity.CENTER);
    for(ImageButton source:sources){
-    ImageButton copy=new ImageButton(context);
+    ImageButton copy=source==play?new ImageButton(context):new PlaybackControlIcon(context);
     if(source==play)copy.setScaleType(ImageView.ScaleType.FIT_CENTER);
-    else PlaybackControlIcon.apply(copy);
     copy.setBackground(source==play?context.getDrawable(R.drawable.widget_queue_play_background):null);
     PlaybackPressFeedback.apply(copy);
     copy.setOnClickListener(view->{
      if(source==settings)showSettings(view);
      else if(source==fullscreen)openFullscreen.run();
      else if(source==play)togglePlayback.run();
-     else if(source==mute){toggleMute();PlaybackMute.update(copy,actions.castSession());}
      else source.performClick();
     });
     if(source==play)setPrimary(copy);
@@ -492,8 +471,7 @@ public final class PlaybackPanel extends FrameLayout {
     ImageButton source=sources.get(index);
     ImageButton copy=copies.get(index);
     var drawable=source.getDrawable();
-    if(source==mute)PlaybackMute.update(copy,actions.castSession());
-    else if(source==rewind||source==forward){
+    if(source==rewind||source==forward){
      if(originals[index]!=drawable){
       originals[index]=drawable;
       copy.setImageResource(source==rewind?R.drawable.ic_transport_rewind_10:R.drawable.ic_transport_forward_10);
@@ -517,14 +495,9 @@ public final class PlaybackPanel extends FrameLayout {
   private int primaryIndex(){
    return indexOfChild(copies.get(sources.indexOf(play)));
   }
-  private int visibleButtons(int from,int to){
-   int count=0;
-   for(int index=from;index<to;index++)if(getChildAt(index).getVisibility()!=GONE)count++;
-   return count;
-  }
   @Override protected void onMeasure(int widthSpec,int heightSpec){
    int primary=primaryIndex();
-   int side=Math.max(visibleButtons(0,primary),visibleButtons(primary+1,getChildCount()));
+   int side=slotsOnEachSide();
    int size=Math.min(dp(44),MeasureSpec.getSize(widthSpec)/(side*2+1));
    for(int i=0;i<getChildCount();i++){
     View child=getChildAt(i);
@@ -554,9 +527,5 @@ public final class PlaybackPanel extends FrameLayout {
    updateCastSubtitle();
   outputs.setVisibility(actions.pictureInPicture()?GONE:VISIBLE);
   refreshExternalCues();refreshProgress();
- }
- public void toggleMute() {
-  PlaybackMute.toggle(getContext(),actions.castSession());
-  PlaybackMute.update(mute,actions.castSession());
  }
 }

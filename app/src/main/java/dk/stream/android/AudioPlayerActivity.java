@@ -18,7 +18,7 @@ public final class AudioPlayerActivity extends AppCompatActivity {
  private CastingStatus castingStatus;
  private ImageView artwork;private final PlaybackCoverState coverState=new PlaybackCoverState();
  private SeekBar progress;
- private ImageButton mute,toggle,previous,next,rewind,forward,shuffle,repeat;
+ private ImageButton toggle,previous,next,rewind,forward,shuffle,repeat;
  private RadioStation radioStation;private final AudioPrevious audioPrevious=new AudioPrevious();
  private com.google.android.gms.cast.MediaInfo radioCastInfo;
  private Library navigationLibrary=new Library();
@@ -101,8 +101,6 @@ public final class AudioPlayerActivity extends AppCompatActivity {
   });
   controlBar=new FrameLayout(this);int controlHeight=Math.round(64*getResources().getDisplayMetrics().density);root.addView(controlBar,new LinearLayout.LayoutParams(-1,controlHeight));
   PlaybackControlRow controls=new PlaybackControlRow(this);controls.setGravity(Gravity.CENTER);controlBar.addView(controls,new FrameLayout.LayoutParams(-2,-1,Gravity.CENTER));
-  mute=icon(controls,R.drawable.ic_volume,getString(R.string.mute_action));
-  mute.setOnClickListener(view->{PlaybackMute.toggle(this,CastPlayback.session(this));refresh();});
   shuffle=icon(controls,R.drawable.ic_music_shuffle,"Bland rækkefølgen");shuffle.setOnClickListener(view->{MusicTransport.toggleShuffle(player());refresh();});
   previous=icon(controls,R.drawable.ic_transport_previous,"Forrige");previous.setOnClickListener(view->move(-1));rewind=icon(controls,R.drawable.ic_transport_rewind_10,getString(R.string.seek_back_10));rewind.setOnClickListener(view->seekTen(-1));
   toggle=icon(controls,R.drawable.ic_primary_play,"Afspil");toggle.setOnClickListener(view->{RemoteMediaClient remote=remote();if(remote!=null){if(castRadio(remote)||radioCastInfo!=null){CastPlayback.toggleRadio(remote,radioCastInfo!=null?radioCastInfo:remote.getMediaInfo());}else CastPlayback.toggle(this);}else if(!filePlayback()){if(RadioPlaybackService.selectedStation()!=null)startService(RadioPlaybackService.internalIntent(this,RadioPlaybackService.TRANSPORT_TOGGLE));else if(radioStation!=null)startService(RadioPlaybackService.playIntent(this,radioStation));}else {Player player=player();if(player!=null){if(player.getPlaybackState()==Player.STATE_ENDED){player.seekTo(0);player.play();}else if(player.getPlayWhenReady())player.pause();else {if(player.getPlaybackState()==Player.STATE_IDLE)player.prepare();player.play();}}}refresh();});
@@ -120,7 +118,6 @@ public final class AudioPlayerActivity extends AppCompatActivity {
   toggle.setPadding(padding,padding,padding,padding);
   for(int index=0;index<controls.getChildCount();index++){
    View button=controls.getChildAt(index);
-   if(button!=toggle&&button instanceof ImageButton icon)PlaybackControlIcon.apply(icon);
    button.setLayoutParams(button==toggle?new LinearLayout.LayoutParams(diameter,diameter):
     new LinearLayout.LayoutParams(0,diameter,1));
   }
@@ -128,7 +125,7 @@ public final class AudioPlayerActivity extends AppCompatActivity {
   refresh();
  }
  private ImageButton icon(LinearLayout parent,int resource,String description){
-  ImageButton button=new ImageButton(this);
+  ImageButton button=resource==R.drawable.ic_primary_play?new ImageButton(this):new PlaybackControlIcon(this);
   button.setImageResource(resource);
   button.setContentDescription(UiText.text(description));
   button.setBackgroundColor(Color.TRANSPARENT);
@@ -144,7 +141,7 @@ public final class AudioPlayerActivity extends AppCompatActivity {
  private void seekTen(int direction){if(!progress.isEnabled())return;RemoteMediaClient remote=remote();if(remote!=null){if(!remote.isLiveStream()&&remote.getStreamDuration()>0)remote.seek(new com.google.android.gms.cast.MediaSeekOptions.Builder().setPosition(AudioSeek.target(remote.getApproximateStreamPosition(),remote.getStreamDuration(),direction)).build());}else{Player current=player();if(current!=null&&current.isCurrentMediaItemSeekable()&&!current.isCurrentMediaItemLive()&&current.getDuration()>0)current.seekTo(AudioSeek.target(current.getCurrentPosition(),current.getDuration(),direction));}refresh();}
  private String format(long ms){long seconds=Math.max(0,ms/1000);return String.format(java.util.Locale.ROOT,"%d:%02d",seconds/60,seconds%60);}
  private void refresh(){
-  RemoteMediaClient remote=remote();Player player=player();castingStatus.show(CastPlayback.connected(this)&&(remote!=null||getIntent().hasExtra("openingUri")),remote!=null&&CastPlayback.audioOnlyVideo(this));if(waitingForSelection(remote,player))return;PlaybackMute.update(mute,CastPlayback.session(this));controlBar.setVisibility(View.VISIBLE);long duration,position;boolean seekable,running;
+  RemoteMediaClient remote=remote();Player player=player();castingStatus.show(CastPlayback.connected(this)&&(remote!=null||getIntent().hasExtra("openingUri")),remote!=null&&CastPlayback.audioOnlyVideo(this));if(waitingForSelection(remote,player))return;controlBar.setVisibility(View.VISIBLE);long duration,position;boolean seekable,running;
   if(remote!=null){if(castRadio(remote))radioCastInfo=remote.getMediaInfo();if(radioCastInfo==null||remote.getMediaInfo()!=null)title.setText(CastPlayback.title(this));duration=remote.getStreamDuration();position=remote.getApproximateStreamPosition();seekable=duration>0&&remote.getMediaInfo()!=null&&remote.getMediaInfo().getStreamType()!=com.google.android.gms.cast.MediaInfo.STREAM_TYPE_LIVE;running=remote.isPlaying()||remote.isBuffering();}
   else {RadioStation selected=RadioPlaybackService.selectedStation();if(!local&&selected!=null)radioStation=selected;if((player==null||player.getPlaybackState()==Player.STATE_IDLE&&(local||!RadioPlaybackService.recovering()))&&(local||radioStation==null)){finish();return;}LocalMedia file=local?LocalAudioService.current():RadioPlaybackService.selectedFile();RadioStation station=filePlayback()?null:radioStation;CharSequence name=file!=null?file.displayName():station!=null?station.displayName():"";title.setText(name);duration=player==null?0:player.getDuration();position=player==null?0:player.getCurrentPosition();seekable=player!=null&&duration>0&&duration!=C.TIME_UNSET&&player.isCurrentMediaItemSeekable();running=player!=null&&player.getPlayWhenReady()&&player.getPlaybackState()!=Player.STATE_ENDED;}
   String artistName="";String musicUri=remote!=null?CastPlayback.historyKey(this):local&&LocalAudioService.current()!=null?LocalAudioService.current().uri:RadioPlaybackService.selectedFile()!=null?RadioPlaybackService.selectedFile().uri:"";SaavnSong song=SaavnMusic.is(musicUri)?SaavnMusic.peek(SaavnMusic.id(musicUri)):null;if(song!=null){title.setText(song.title);artistName=song.artist;}else if(remote!=null&&remote.getMediaInfo()!=null&&remote.getMediaInfo().getMetadata()!=null){String value=remote.getMediaInfo().getMetadata().getString(com.google.android.gms.cast.MediaMetadata.KEY_ARTIST);if(value!=null&&!value.equals(PlaybackText.SOURCE)&&!value.equals(UiText.text(PlaybackText.SOURCE)))artistName=value;}if(remote==null&&!filePlayback()){

@@ -11,29 +11,20 @@ class PlaybackControlRow extends LinearLayout {
 
  void setPrimary(View view){primary=view;}
 
- private int slotsOnEachSide(){
-  int before=0,after=0;
-  boolean passedPrimary=false;
-  for(int i=0;i<getChildCount();i++){
-   View child=getChildAt(i);
-   if(child==primary)passedPrimary=true;
-   else if(child.getVisibility()!=GONE){
-    if(passedPrimary)after++;
-    else before++;
-   }
-  }
-  return Math.max(before,after);
+ int visibleButtons(int from,int to){
+  int count=0;
+  for(int i=from;i<to;i++)if(getChildAt(i).getVisibility()!=GONE)count++;
+  return count;
  }
 
- private float spacing(int width){
-  int slots=slotsOnEachSide();
-  return slots==0?0:Math.max(0,width-primary.getMeasuredWidth())/(2f*slots);
+ int slotsOnEachSide(){
+  int index=indexOfChild(primary);
+  return Math.max(visibleButtons(0,index),visibleButtons(index+1,getChildCount()));
  }
 
  @Override protected void onMeasure(int widthSpec,int heightSpec){
   super.onMeasure(widthSpec,heightSpec);
-  float spacing=spacing(getMeasuredWidth());
-  int slot=Math.max(0,(int)Math.min(spacing,2*spacing-primary.getMeasuredWidth()));
+  int slot=getMeasuredWidth()/(2*slotsOnEachSide()+1);
   for(int i=0;i<getChildCount();i++){
    View child=getChildAt(i);
    if(child.getVisibility()!=GONE&&((LayoutParams)child.getLayoutParams()).weight>0
@@ -43,20 +34,47 @@ class PlaybackControlRow extends LinearLayout {
   }
  }
 
- @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom){
-  int width=right-left,height=bottom-top;
-  float spacing=spacing(width);
-  float center=width/2f;
-  for(int i=0;i<indexOfChild(primary);i++)
-   if(getChildAt(i).getVisibility()!=GONE)center-=spacing;
-  for(int i=0;i<getChildCount();i++){
+ private float inkEdge(View child,boolean right){
+  boolean rtl=getLayoutDirection()==LAYOUT_DIRECTION_RTL;
+  if(child instanceof PlaybackControlIcon icon)return rtl?-icon.inkEdge(!right):icon.inkEdge(right);
+  return (right?0.5f:-0.5f)*child.getMeasuredWidth()*child.getScaleX();
+ }
+
+ private float availableGap(int index,int direction,int width){
+  float remaining=width/2f-direction*inkEdge(primary,direction>0);
+  int count=0;
+  for(int i=index+direction;i>=0&&i<getChildCount();i+=direction){
    View child=getChildAt(i);
    if(child.getVisibility()==GONE)continue;
-   float x=getLayoutDirection()==LAYOUT_DIRECTION_RTL?width-center:center;
-   int childWidth=child.getMeasuredWidth(),childHeight=child.getMeasuredHeight();
-   int x0=Math.round(x-childWidth/2f),y0=(height-childHeight)/2;
-   child.layout(x0,y0,x0+childWidth,y0+childHeight);
-   center+=spacing;
+   remaining-=inkEdge(child,true)-inkEdge(child,false);
+   count++;
   }
+  return count==0?Float.POSITIVE_INFINITY:remaining/count;
+ }
+
+ @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom){
+  int width=right-left,height=bottom-top,index=indexOfChild(primary);
+  float gap=Math.max(0,Math.min(availableGap(index,-1,width),availableGap(index,1,width)));
+  layoutButton(primary,width/2f,width,height);
+  layoutSide(index,-1,gap,width,height);
+  layoutSide(index,1,gap,width,height);
+ }
+
+ private void layoutSide(int index,int direction,float gap,int width,int height){
+  float outerEdge=width/2f+inkEdge(primary,direction>0);
+  for(int i=index+direction;i>=0&&i<getChildCount();i+=direction){
+   View child=getChildAt(i);
+   if(child.getVisibility()==GONE)continue;
+   float center=outerEdge+direction*gap-inkEdge(child,direction<0);
+   layoutButton(child,center,width,height);
+   outerEdge=center+inkEdge(child,direction>0);
+  }
+ }
+
+ private void layoutButton(View child,float center,int width,int height){
+  if(getLayoutDirection()==LAYOUT_DIRECTION_RTL)center=width-center;
+  int childWidth=child.getMeasuredWidth(),childHeight=child.getMeasuredHeight();
+  int x=Math.round(center-childWidth/2f),y=(height-childHeight)/2;
+  child.layout(x,y,x+childWidth,y+childHeight);
  }
 }

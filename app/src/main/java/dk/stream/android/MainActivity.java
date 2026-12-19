@@ -2660,11 +2660,6 @@ public final class MainActivity extends AppCompatActivity {
   }
   if(notificationPlayerRequested)getWindow().getDecorView().post(this::openNotificationPlayer);
  }
- @Override public boolean onKeyUp(int keyCode,android.view.KeyEvent event) {
-  boolean handled=super.onKeyUp(keyCode,event);
-  if(keyCode==android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode==android.view.KeyEvent.KEYCODE_VOLUME_DOWN || keyCode==android.view.KeyEvent.KEYCODE_VOLUME_MUTE) getWindow().getDecorView().post(()->{if(playbackPanel!=null) playbackPanel.refresh();});
-  return handled;
- }
  private void snapshotPlayback(){
   if(!applyingSettings)ParkedPlayback.capture(this,localPlayerAttached?null:selected,localPlayerAttached?null:player);
  }
