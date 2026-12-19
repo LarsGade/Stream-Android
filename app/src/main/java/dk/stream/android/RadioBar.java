@@ -147,8 +147,9 @@ public final class RadioBar extends SwipePlaybackBar {
   forward=button(controls,R.drawable.ic_transport_forward_10,getContext().getString(R.string.seek_forward_10),()->skip(1),false);
   next=button(controls,R.drawable.ic_transport_next,"Næste",()->move(1),false);
   repeat=button(controls,R.drawable.ic_transport_music_repeat,"Gentag",()->MusicTransport.toggleRepeat(localPlayer()),false);
-  showVideo=button(controls,R.drawable.ic_video,context.getString(R.string.video_show_picture),
+  showVideo=button(controls,R.drawable.ic_transport_video,context.getString(R.string.video_show_picture),
    ()->{if(video!=null)video.showVideo();},false);
+  showVideo.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
   showVideo.setVisibility(GONE);
   muteSpacing=new Space(context);
   controls.addView(muteSpacing,new LayoutParams(0,1,1));

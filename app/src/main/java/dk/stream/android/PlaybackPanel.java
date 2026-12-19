@@ -124,7 +124,8 @@ public final class PlaybackPanel extends FrameLayout {
   play.setScaleY(0.95f);
   forward=button(buttons,R.drawable.ic_forward_10,R.string.seek_forward_10,()->skip(1));
   fullscreen=button(buttons,R.drawable.ic_fullscreen,R.string.fullscreen_action,actions::toggleFullscreen);
-  audioMode=button(buttons,R.drawable.ic_video,R.string.video_audio_only,actions::toggleVideoPicture);
+  audioMode=button(buttons,R.drawable.ic_transport_video,R.string.video_audio_only,actions::toggleVideoPicture);
+  audioMode.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
   audioMode.setVisibility(GONE);
   progress=new LinearLayout(context);progress.setGravity(Gravity.CENTER_VERTICAL);progress.setPadding(dp(8),0,dp(8),0);controls.addView(progress,new LinearLayout.LayoutParams(-1,dp(44)));
   time=new TextView(context);time.setTextColor(Color.LTGRAY);time.setTextSize(11);progress.addView(time);
@@ -454,7 +455,7 @@ public final class PlaybackPanel extends FrameLayout {
    setGravity(Gravity.CENTER);
    for(ImageButton source:sources){
     ImageButton copy=new ImageButton(context);
-    copy.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    copy.setScaleType(source==audioMode?ImageView.ScaleType.CENTER_INSIDE:ImageView.ScaleType.FIT_CENTER);
     copy.setBackground(source==play?context.getDrawable(R.drawable.widget_queue_play_background):null);
     PlaybackPressFeedback.apply(copy);
     copy.setOnClickListener(view->{
