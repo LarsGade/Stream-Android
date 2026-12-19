@@ -630,6 +630,28 @@ public class MainActivityTest {
   }
  }
 
+ @Test public void browsingMusicKeepsTheVideoPlayingThroughTheActivityChange(){
+  startTestPlayback();
+  androidx.media3.exoplayer.ExoPlayer player=ReflectionHelpers.getField(activity,"player");
+  ReflectionHelpers.callInstanceMethod(activity,"openDestination",
+   ReflectionHelpers.ClassParameter.from(String.class,"Musik"));
+  activity.onPause();
+  activity.onStop();
+  assertTrue(player.getPlayWhenReady());
+  assertSame(player,ReflectionHelpers.getField(activity,"player"));
+ }
+
+ @Test public void miniPlayerIsAvailableAwayFromTheVideosOriginalPage(){
+  startTestPlayback();
+  Library library=ReflectionHelpers.getField(activity,"library");
+  library.miniPlayer=true;
+  Shadows.shadowOf(activity.getPackageManager()).setSystemFeature(
+   android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE,true);
+  ReflectionHelpers.callInstanceMethod(activity,"openDestination",
+   ReflectionHelpers.ClassParameter.from(String.class,"Radio"));
+  assertFalse(ReflectionHelpers.<Boolean>callInstanceMethod(activity,"onVideoPage"));
+  assertSame(ReflectionHelpers.getField(activity,"player"),activity.miniPlayerSource());
+ }
  @Test public void switchingAppsPausesVideoAndKeepsTheSelection(){
   startTestPlayback();
   androidx.media3.exoplayer.ExoPlayer player=ReflectionHelpers.getField(activity,"player");
@@ -688,7 +710,9 @@ public class MainActivityTest {
  @Test public void videoAudioCardOpensFullscreenAudioAndCanReturnToPicture(){
   startTestPlayback();
   PlaybackPanel panel=ReflectionHelpers.getField(activity,"playbackPanel");
-  ((View)ReflectionHelpers.getField(panel,"audioMode")).performClick();
+  ImageButton audioMode=ReflectionHelpers.getField(panel,"audioMode");
+  assertEquals(R.drawable.ic_video_audio_only,Shadows.shadowOf(audioMode.getDrawable()).getCreatedFromResId());
+  audioMode.performClick();
   confirmVideoSwitch(R.string.confirm_video_audio_only);
   RadioBar card=ReflectionHelpers.getField(activity,"miniBar");
   card.performClick();
@@ -704,7 +728,8 @@ public class MainActivityTest {
   card.performClick();
   fullAudio=ReflectionHelpers.getField(activity,"fullscreenAudio");
   fullAudio.refresh();
-  View pictureButton=ReflectionHelpers.getField(fullAudio,"showVideo");
+  ImageButton pictureButton=ReflectionHelpers.getField(fullAudio,"showVideo");
+  assertEquals(R.drawable.ic_transport_video,Shadows.shadowOf(pictureButton.getDrawable()).getCreatedFromResId());
   assertEquals(View.VISIBLE,pictureButton.getVisibility());
   assertSame(ReflectionHelpers.getField(fullAudio,"audioControls"),pictureButton.getParent());
   pictureButton.performClick();

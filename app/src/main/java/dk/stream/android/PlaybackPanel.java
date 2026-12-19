@@ -127,7 +127,8 @@ public final class PlaybackPanel extends FrameLayout {
   play.setScaleY(0.95f);
   forward=button(buttons,R.drawable.ic_forward_10,R.string.seek_forward_10,()->skip(1));
   fullscreen=button(buttons,R.drawable.ic_fullscreen,R.string.fullscreen_action,actions::toggleFullscreen);
-  audioMode=button(buttons,R.drawable.ic_transport_video,R.string.video_audio_only,actions::toggleVideoPicture);
+  audioMode=button(buttons,R.drawable.ic_video_audio_only,R.string.video_audio_only,actions::toggleVideoPicture);
+  audioMode.setTag(R.drawable.ic_video_audio_only);
   audioMode.setVisibility(GONE);
   progress=new LinearLayout(context);progress.setGravity(Gravity.CENTER_VERTICAL);progress.setPadding(dp(8),0,dp(8),0);controls.addView(progress,new LinearLayout.LayoutParams(-1,dp(44)));
   time=new TextView(context);time.setTextColor(Color.LTGRAY);time.setTextSize(11);progress.addView(time);
@@ -434,7 +435,13 @@ public final class PlaybackPanel extends FrameLayout {
  }
  private void refreshButtons(){
   audioMode.setVisibility(actions.audioModeAvailable()?VISIBLE:GONE);
-  audioMode.setContentDescription(getContext().getString(actions.audioOnly()?R.string.video_show_picture:R.string.video_audio_only));
+  boolean audioOnly=actions.audioOnly();
+  int audioIcon=audioOnly?R.drawable.ic_transport_video:R.drawable.ic_video_audio_only;
+  if(!Integer.valueOf(audioIcon).equals(audioMode.getTag())){
+   audioMode.setImageResource(audioIcon);
+   audioMode.setTag(audioIcon);
+  }
+  audioMode.setContentDescription(getContext().getString(audioOnly?R.string.video_show_picture:R.string.video_audio_only));
   backup.setVisibility(actions.backupAvailable()?VISIBLE:GONE);
   record.setVisibility(actions.recordingAvailable()?VISIBLE:GONE);record.setImageResource(actions.recording()?R.drawable.ic_record_stop:R.drawable.ic_record);record.setContentDescription(getContext().getString(actions.recording()?R.string.stop_recording:R.string.record_tv));
   boolean playing=actions.playing();

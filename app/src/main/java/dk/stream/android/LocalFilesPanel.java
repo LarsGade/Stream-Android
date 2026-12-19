@@ -583,9 +583,9 @@ public final class LocalFilesPanel extends LinearLayout {
     showSearchSource()?SearchSourceIcon.INTERNET:null);
   }
   private View finishRow(LinearLayout row,TextView name,String key,boolean playable,boolean playing,SearchSourceIcon sourceIcon){
-   NowPlayingIndicator.show(NowPlayingIndicator.addTo(row),playing);
    name.setTypeface(null,playing?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);
    if(sourceIcon!=null)sourceIcon.appendTo(row);
+   NowPlayingIndicator.show(NowPlayingIndicator.addTo(row),playing);
    row.setLayoutParams(new AbsListView.LayoutParams(-1,MediaRowHeight.pixels(name)));
    return ProgressRows.wrap(row,key,playable);
   }

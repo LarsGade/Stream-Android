@@ -270,7 +270,7 @@ public final class RadioBar extends SwipePlaybackBar {
   boolean shown=!title.isEmpty()&&(!casting||dismissedSelection!=CastPlayback.selection());
   setVisibility(shown?VISIBLE:GONE);
   setPreviewPlayer(shown&&!audioOnly&&!casting&&parked==null&&fallback==R.drawable.ic_video
-   &&isAttachedToWindow()&&getWindowVisibility()==VISIBLE?localPlayer():null);
+   &&isAttachedToWindow()&&isShown()&&getWindowVisibility()==VISIBLE?localPlayer():null);
   boolean hasPreview=previewPlayer!=null;
   if(hasPreview&&image instanceof LocalMedia)image=null;
   sizeArtwork(hasPreview);

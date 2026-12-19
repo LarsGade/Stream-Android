@@ -109,9 +109,10 @@ public final class PcloudPanel extends LinearLayout {
   public View getView(int index,View recycled,ViewGroup parent){LocalMedia entry=getItem(index);LinearLayout row=new LinearLayout(getContext());row.setGravity(Gravity.CENTER_VERTICAL);row.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);int pad=Math.round(8*getResources().getDisplayMetrics().density);MediaListStyle.playableRow(row);
    String cover=entry.image()?null:LocalFileArtwork.asset(entry);int fallback=MediaFallback.icon(entry);ImageView icon=new ImageView(getContext());icon.setScaleType(ImageView.ScaleType.FIT_CENTER);icon.setImageResource(fallback);row.addView(icon,new LayoutParams(pad*5,pad*5));Object artwork=entry.image()?android.net.Uri.parse(entry.uri):SaavnMusic.is(entry.uri)?SaavnMusic.cover(entry.uri):entry.folder?null:entry;if(entry.image())PictureThumbnails.load(icon,entry.uri,144);else if(LocalMediaPage.includes("Film",entry)&&!entry.folder)PictureThumbnails.loadVideo(icon,entry,144);else if(artwork!=null)com.bumptech.glide.Glide.with(getContext()).load(artwork).override(144,144).fitCenter().placeholder(fallback).error(fallback).into(icon);
    TextView name=new TextView(getContext());name.setText(entry.displayName());name.setTextColor(Color.WHITE);name.setTextSize(16);name.setPadding(MediaListStyle.iconGap(name),0,0,0);
-   boolean playing=!entry.folder&&!entry.image()&&(actions.playing(entry)||CastPlayback.playingLocal(getContext(),entry.uri));View indicator=NowPlayingIndicator.addTo(row);NowPlayingIndicator.show(indicator,playing);name.setTypeface(null,playing?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);
+   boolean playing=!entry.folder&&!entry.image()&&(actions.playing(entry)||CastPlayback.playingLocal(getContext(),entry.uri));name.setTypeface(null,playing?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);
    name.setMaxLines(2);name.setEllipsize(android.text.TextUtils.TruncateAt.END);name.setGravity(Gravity.CENTER_VERTICAL);AudioFileDuration.addTitle(row,name,entry);
    if(SearchQuery.ready(search.getText()))SearchSourceIcon.CLOUD.appendTo(row);
+   NowPlayingIndicator.show(NowPlayingIndicator.addTo(row),playing);
    row.setLayoutParams(new AbsListView.LayoutParams(-1,MediaRowHeight.pixels(name)));
    return ProgressRows.wrap(row,entry.uri,false);
   }

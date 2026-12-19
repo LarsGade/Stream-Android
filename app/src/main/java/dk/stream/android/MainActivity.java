@@ -713,11 +713,18 @@ public final class MainActivity extends AppCompatActivity {
   long saved=selected.kind==Playlist.Kind.TV||file!=null&&file.historyDisabled||CastPlayback.historyDisabled(this)?0:position;Playlist.Channel channel=tvAnchor!=null?tvAnchor.channel:selected;
   changeLibrary(()->{library.lastPlayed=channel;library.lastPlayedPosition=saved;});
  }
- private boolean miniPlaybackReady() {return !videoAudioOnly && (fullscreen||onVideoPage()) && library.miniPlayer && supportsMiniPlayer() && selected!=null && player!=null && player.getPlayWhenReady() && connectedCast()==null;}
+ private boolean miniPlaybackReady(){return miniPlayerSource()!=null;}
+ Player miniPlayerSource(){
+  LocalMedia file=localPlayerAttached?LocalAudioService.current():null;
+  if(localPlayerAttached&&(file==null||file.audio()||file.image()))return null;
+  return !videoAudioOnly&&library.miniPlayer&&supportsMiniPlayer()&&selected!=null&&player!=null
+   &&player.getPlayWhenReady()&&player.getPlaybackState()!=Player.STATE_IDLE
+   &&player.getPlaybackState()!=Player.STATE_ENDED&&connectedCast()==null&&!isFinishing()?player:null;
+ }
  @androidx.annotation.RequiresApi(26)
  private android.app.PictureInPictureParams miniParams() {
   android.app.PictureInPictureParams.Builder params=new android.app.PictureInPictureParams.Builder().setAspectRatio(new android.util.Rational(16,9));
-  android.graphics.Rect bounds=new android.graphics.Rect();if(video!=null && video.getGlobalVisibleRect(bounds)) params.setSourceRectHint(bounds);
+  android.graphics.Rect bounds=new android.graphics.Rect();if(video!=null && playbackPanel.isShown() && video.getGlobalVisibleRect(bounds)) params.setSourceRectHint(bounds);
   if(android.os.Build.VERSION.SDK_INT>=31) params.setAutoEnterEnabled(false);
   return params.build();
  }
@@ -727,7 +734,7 @@ public final class MainActivity extends AppCompatActivity {
   }
  }
  private boolean enterMiniPlayer() {
-  if(videoAudioOnly || (!fullscreen&&!onVideoPage()) || !library.miniPlayer || !supportsMiniPlayer() || selected==null || player==null || !player.getPlayWhenReady() || connectedCast()!=null || isFinishing()) return false;
+  if(!miniPlaybackReady())return false;
   if(isInPictureInPictureMode()) return true;
   rememberPlayback();playbackPanel.hideControls();
   try {return enterPictureInPictureMode(miniParams());}
@@ -1527,7 +1534,7 @@ public final class MainActivity extends AppCompatActivity {
  private void playLocal(LocalMedia entry,long position,List<LocalMedia> queue,boolean resumeParked) {
   if(recordingBlocked())return;resetVideoAudioMode();videoContinuation=null;PlaybackKeyboard.hide(this);
   waitingCloudCastVideo=null;
-  if(entry.image()){if(player!=null&&(LocalAudioService.current()==null||!LocalAudioService.current().audio()))player.pause();startActivity(ImageViewerActivity.intent(this,entry,queue));return;}
+  if(entry.image()){startActivity(ImageViewerActivity.intent(this,entry,queue));return;}
   if(!entry.audio()){
    if(!CastPlayback.connected(this)&&!startingFullscreenParkedVideo)exitFullscreen();
    RecentPlayback.rememberVideo(this,LocalMediaPage.streamingKind(destination),FavoriteLists.of(entry));
@@ -2304,7 +2311,7 @@ public final class MainActivity extends AppCompatActivity {
     LinearLayout layout=new LinearLayout(MainActivity.this);layout.setGravity(Gravity.CENTER_VERTICAL);MediaListStyle.playableRow(layout);
     row=new Row();row.logo=new ImageView(MainActivity.this);row.logo.setScaleType(ImageView.ScaleType.FIT_CENTER);layout.addView(row.logo,new LinearLayout.LayoutParams(dp(48),dp(48)));
     LinearLayout labels=column();labels.setPadding(MediaListStyle.iconGap(labels),0,dp(4),0);row.name=text("",16,Color.WHITE);row.name.setMaxLines(2);labels.addView(row.name);row.group=text("",12,Color.LTGRAY);row.group.setMaxLines(1);labels.addView(row.group);layout.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-    row.indicator=NowPlayingIndicator.addTo(layout);row.sourceIcon=SearchSourceIcon.addTo(layout);layout.setTag(row);recycled=ProgressRows.wrap(layout,"",false);
+    row.sourceIcon=SearchSourceIcon.addTo(layout);row.indicator=NowPlayingIndicator.addTo(layout);layout.setTag(row);recycled=ProgressRows.wrap(layout,"",false);
    } else row=(Row)recycled.getTag();
    Library.Entry entry=getItem(position);Playlist.Channel channel=entry.channel;row.name.setText(favoritesMode?FavoriteLists.name(library,channel.kind==Playlist.Kind.TV?"TV 1":channel.kind==Playlist.Kind.FILM?"Film":"Serier",FavoriteLists.of(entry),channel.name):channel.name);
    Library.Source source=library.findSource(entry.sourceId);
@@ -2635,7 +2642,7 @@ public final class MainActivity extends AppCompatActivity {
  @Override public void onConfigurationChanged(android.content.res.Configuration configuration) {super.onConfigurationChanged(configuration);hideFullscreenSystemBars();}
  private long imageFavoriteVersion=ImageSession.favoriteVersion;
  @Override protected void onStart() {super.onStart();if(musicFavoriteVersion!=SaavnMusic.favoriteVersion){try{library=store.load();musicFavoriteVersion=SaavnMusic.favoriteVersion;if(favoriteHub!=null)favoriteHub.refresh();if(localPanel!=null)localPanel.playbackChanged();if(pcloudPanel!=null)pcloudPanel.playbackChanged();if(adapter!=null)adapter.notifyDataSetChanged();}catch(Exception ignored){}}if(getIntent().getBooleanExtra("favoritesHome",false)){getIntent().removeExtra("favoritesHome");showFavoritesHome();}if(imageFavoriteVersion!=ImageSession.favoriteVersion){try{Library fresh=store.load();library.imageFavorites.clear();library.imageFavorites.addAll(fresh.imageFavorites);library.favoriteAssignments.clear();library.favoriteAssignments.putAll(fresh.favoriteAssignments);library.fileFavoriteLists.clear();library.fileFavoriteLists.putAll(fresh.fileFavoriteLists);library.favoriteKinds.clear();library.favoriteKinds.putAll(fresh.favoriteKinds);library.favoriteOrder.clear();library.favoriteOrder.addAll(fresh.favoriteOrder);library.favoriteListOrders.clear();library.favoriteListOrders.putAll(fresh.favoriteListOrders);library.favoriteNames.clear();library.favoriteNames.putAll(fresh.favoriteNames);imageFavoriteVersion=ImageSession.favoriteVersion;if(favoritesPage&&localMode)localPanel.reload();else if(localPanel!=null)localPanel.playbackChanged();if(pcloudPanel!=null)pcloudPanel.playbackChanged();if(favoritesPage)filter();}catch(Exception ignored){}}activityStarted=true;FullscreenScreenAwake.apply(getWindow(),fullscreen&&!pipLayout&&library.keepScreenOnFullscreen);syncLocalPlayback();}
- @Override protected void onResume() {super.onResume();if(!videoInPictureInPicture())pipWasActive=false;if(localMode)localPanel.scrollToPlayingRow();else if(pcloudMode)pcloudPanel.scrollToPlayingRow();else if(radioMode)radioPanel.scrollToPlayingRow();else if(favoriteHubMode&&!favoriteHub.isHome())favoriteHub.scrollToPlayingRow();if(radioPanel!=null)radioPanel.refreshIfStale();refreshStaleCatalogs();if(LocalAudioService.current()!=null) syncLocalPlayback();backgroundPlayback=false;updateVideoNotification();if(playbackPanel!=null) playbackPanel.refresh();hideFullscreenSystemBars();if(list!=null) {list.removeCallbacks(epgTick);list.postDelayed(epgTick,60000);loadAssignedGuides(false);}}
+ @Override protected void onResume() {super.onResume();openingStreamPage=false;if(!videoInPictureInPicture())pipWasActive=false;if(localMode)localPanel.scrollToPlayingRow();else if(pcloudMode)pcloudPanel.scrollToPlayingRow();else if(radioMode)radioPanel.scrollToPlayingRow();else if(favoriteHubMode&&!favoriteHub.isHome())favoriteHub.scrollToPlayingRow();if(radioPanel!=null)radioPanel.refreshIfStale();refreshStaleCatalogs();if(LocalAudioService.current()!=null) syncLocalPlayback();backgroundPlayback=false;updateVideoNotification();if(playbackPanel!=null) playbackPanel.refresh();hideFullscreenSystemBars();if(list!=null) {list.removeCallbacks(epgTick);list.postDelayed(epgTick,60000);loadAssignedGuides(false);}}
  private boolean parkedPreparationAttempted;
  private void prepareParkedAudio(){
   if(parkedPreparationAttempted||!activityStarted||!atFavoritesHome()||isFinishing()||isDestroyed()
@@ -2663,14 +2670,26 @@ public final class MainActivity extends AppCompatActivity {
  private void snapshotPlayback(){
   if(!applyingSettings)ParkedPlayback.capture(this,localPlayerAttached?null:selected,localPlayerAttached?null:player);
  }
+ private boolean openingStreamPage;
+ @Override public void startActivity(android.content.Intent intent,android.os.Bundle options){
+  android.content.ComponentName target=intent.getComponent();
+  boolean internal=target!=null&&getPackageName().equals(target.getPackageName());
+  if(internal)openingStreamPage=true;
+  try{super.startActivity(intent,options);}
+  catch(RuntimeException failure){if(internal)openingStreamPage=false;throw failure;}
+ }
+ @Override protected void onUserLeaveHint(){
+  super.onUserLeaveHint();
+  if(!openingStreamPage)enterMiniPlayer();
+ }
  @Override protected void onPause() {
   backgroundPlayback=true;
-  if(selected!=null&&player!=null&&!videoAudioOnly&&!videoInPictureInPicture()&&!isChangingConfigurations())
+  if(selected!=null&&player!=null&&!openingStreamPage&&!videoAudioOnly&&!videoInPictureInPicture()&&!isChangingConfigurations())
    player.pause();
   rememberPlayback();snapshotPlayback();updateVideoNotification();
   super.onPause();
  }
- @Override protected void onStop() {FullscreenScreenAwake.apply(getWindow(),false);rememberPlayback();snapshotPlayback();if(list!=null) list.removeCallbacks(epgTick);super.onStop();activityStarted=false;finishClosedMiniPlayer();if(localPlayerAttached)detachLocalPlayback();if(playbackPanel!=null) playbackPanel.refresh();updateMiniPlayerParams();if(adapter!=null) adapter.notifyDataSetChanged();updateVideoNotification();}
+ @Override protected void onStop() {FullscreenScreenAwake.apply(getWindow(),false);rememberPlayback();snapshotPlayback();if(list!=null) list.removeCallbacks(epgTick);super.onStop();activityStarted=false;finishClosedMiniPlayer();if(localPlayerAttached&&!openingStreamPage&&!videoInPictureInPicture())detachLocalPlayback();if(playbackPanel!=null) playbackPanel.refresh();updateMiniPlayerParams();if(adapter!=null) adapter.notifyDataSetChanged();updateVideoNotification();}
  @Override protected void onDestroy() {
   VideoAudioForegroundService.hide(this);
   dismissSourceLoading();

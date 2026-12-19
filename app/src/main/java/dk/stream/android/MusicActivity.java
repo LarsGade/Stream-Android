@@ -13,7 +13,7 @@ import java.util.concurrent.*;
 
 /** Search-first music library with shared background playback and an album-art player. */
 @androidx.media3.common.util.UnstableApi
-public final class MusicActivity extends AppCompatActivity {
+public final class MusicActivity extends VideoBrowseActivity {
  private final List<OpenSpotSaavnApi.Entity> entities=new ArrayList<>();private OpenSpotSaavnApi.Entity selectedEntity;private boolean entityResults;private int searchType,lastType;
  private final List<SaavnSong> visibleTracks=new ArrayList<>();private MusicSearchField searchBox;
  private final List<SaavnSong> tracks=new ArrayList<>();
@@ -484,10 +484,10 @@ public final class MusicActivity extends AppCompatActivity {
    if(song!=null){image.setContentDescription(UiText.text("Åbn album for "+title));image.setOnClickListener(view->openAlbum(song));}
    LinearLayout labels=new LinearLayout(MusicActivity.this);labels.setOrientation(LinearLayout.VERTICAL);labels.setPadding(MediaListStyle.iconGap(labels),0,dp(6),0);TextView name=text(title,16,Color.WHITE);name.setSingleLine();name.setEllipsize(android.text.TextUtils.TruncateAt.END);boolean playing=song!=null&&SaavnMusic.media(song).uri.equals(markedTrack)&&markedPlaying;name.setTypeface(null,playing?Typeface.BOLD:Typeface.NORMAL);
    String description=entity==null?(song.artist.isEmpty()?song.album:song.artist):entity.detail;TextView detail=text(description,13,0xFFAAAAAA);detail.setMaxLines(1);detail.setEllipsize(android.text.TextUtils.TruncateAt.END);labels.addView(name);labels.addView(detail);if(song!=null)AudioFileDuration.bind(detail,description,SaavnMusic.media(song));row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-   if(entity==null)NowPlayingIndicator.show(NowPlayingIndicator.addTo(row),playing);
    if(entity!=null){TextView arrow=text("›",28,0xFFAAAAAA);arrow.setPadding(dp(12),0,dp(12),0);row.addView(arrow);}
 
    if(!favorites&&SearchQuery.ready(query.getText()))SearchSourceIcon.INTERNET.appendTo(row);
+   if(entity==null)NowPlayingIndicator.show(NowPlayingIndicator.addTo(row),playing);
    return row;
   }
  }
@@ -507,8 +507,8 @@ public final class MusicActivity extends AppCompatActivity {
   AudioFileDuration.addTitle(row,name,file);
   boolean playing=file.uri.equals(markedTrack)&&markedPlaying;
   name.setTypeface(null,playing?Typeface.BOLD:Typeface.NORMAL);
-  NowPlayingIndicator.show(NowPlayingIndicator.addTo(row),playing);
   SearchSourceIcon.forUri(file.uri).appendTo(row);
+  NowPlayingIndicator.show(NowPlayingIndicator.addTo(row),playing);
   return row;
  }
  private LinearLayout row(){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);return row;}

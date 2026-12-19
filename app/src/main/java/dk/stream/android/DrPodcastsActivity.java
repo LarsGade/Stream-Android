@@ -11,7 +11,6 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 import androidx.activity.OnBackPressedCallback;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -24,7 +23,7 @@ import java.util.concurrent.Executors;
 import okhttp3.OkHttpClient;
 
 @androidx.media3.common.util.UnstableApi
-public final class DrPodcastsActivity extends AppCompatActivity {
+public final class DrPodcastsActivity extends VideoBrowseActivity {
  static final String OPEN_EPISODE="openPodcastEpisode";
  private String openingEpisode;
  private final ExecutorService archiveWorker=Executors.newSingleThreadExecutor();
@@ -864,8 +863,8 @@ public final class DrPodcastsActivity extends AppCompatActivity {
    labels.addView(name);
    labels.addView(details);
    addView(labels,text);
-   indicator=NowPlayingIndicator.addTo(this);
    sourceIcon=SearchSourceIcon.addTo(this);
+   indicator=NowPlayingIndicator.addTo(this);
   }
 
   void bind(View frame,Object item){
