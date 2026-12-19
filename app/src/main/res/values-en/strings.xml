@@ -274,4 +274,6 @@
  <string name="car_output_connected">Android Auto is connected</string>
  <string name="video_orientation_landscape">Switch to landscape</string>
  <string name="video_orientation_portrait">Switch to portrait</string>
+ <string name="playback_continue">Resume</string>
+ <string name="playback_restart">Start over</string>
 </resources>

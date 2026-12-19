@@ -556,11 +556,13 @@ public class MainActivityTest {
     ReflectionHelpers.ClassParameter.from(List.class,recent?List.of(first):List.of(first,second)),
     ReflectionHelpers.ClassParameter.from(boolean.class,recent));
    assertEquals(first.stream.channel,ReflectionHelpers.getField(activity,"selected"));
+   PlaybackHistory.record(activity,second.stream.channel.url,45000,120000,false,true);
    ReflectionHelpers.callInstanceMethod(activity,"advanceVideoQueue",
     ReflectionHelpers.ClassParameter.from(String.class,first.stream.channel.url));
    Shadows.shadowOf(Looper.getMainLooper()).idle();
    Playlist.Channel playing=ReflectionHelpers.getField(activity,"selected");
    assertEquals(second.stream.channel.url,playing.url);
+   assertEquals(0,storage.saved.lastPlayedPosition);
   }
  }
 
@@ -582,6 +584,27 @@ public class MainActivityTest {
   androidx.media3.exoplayer.ExoPlayer player=ReflectionHelpers.getField(activity,"player");
   activity.onPause();
   assertTrue(player.getPlayWhenReady());
+ }
+
+ @Test public void selectingAPodcastWithProgressAsksWhereToStart(){
+  var file=new LocalMedia("content://test/saved-episode","Episode.mp3","audio/mpeg",false).asPodcast();
+  PlaybackHistory.record(activity,file.uri,32000,120000,false,true);
+  var application=Shadows.shadowOf(activity.getApplication());
+  for(boolean resume:new boolean[]{true,false}){
+   ReflectionHelpers.callInstanceMethod(activity,"chooseLocalPlayback",
+    ReflectionHelpers.ClassParameter.from(LocalMedia.class,file),
+    ReflectionHelpers.ClassParameter.from(List.class,List.of(file)));
+   assertNull(application.getNextStartedService());
+   AlertDialog choice=dialog();
+   assertEquals(activity.getString(R.string.playback_continue),choice.getButton(AlertDialog.BUTTON_POSITIVE).getText().toString());
+   assertEquals(activity.getString(R.string.playback_restart),choice.getButton(AlertDialog.BUTTON_NEGATIVE).getText().toString());
+   choice.getButton(resume?AlertDialog.BUTTON_POSITIVE:AlertDialog.BUTTON_NEGATIVE).performClick();
+   Shadows.shadowOf(Looper.getMainLooper()).idle();
+   var service=application.getNextStartedService();
+   assertNotNull(service);
+   assertEquals(LocalAudioService.class.getName(),service.getComponent().getClassName());
+   assertEquals(resume?32000L:0L,service.getLongExtra("position",-1));
+  }
  }
 
  @Test public void selectingAnAudioFileStartsPlaybackWithoutOpeningFullscreen(){
