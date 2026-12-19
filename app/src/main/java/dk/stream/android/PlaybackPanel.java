@@ -18,6 +18,7 @@ public final class PlaybackPanel extends FrameLayout {
   default void pickSubtitle(){}
   default String programme(){return "";}
   default Player player(){return null;}
+  default ParkedPlayback parkedVideo(){return null;}
   default boolean landscape(){return false;}
   default void rotateFullscreen(){}
   default boolean audioModeAvailable(){return false;}
@@ -331,15 +332,20 @@ public final class PlaybackPanel extends FrameLayout {
   CastSubtitles.apply(getContext(),hasExternalSubtitle()?externalSubtitle:null,externalOffset);
  }
  private long duration() {
+  ParkedPlayback saved=actions.parkedVideo();
+  if(saved!=null)return saved.duration;
   CastSession session=actions.castSession();
   if(session!=null && session.getRemoteMediaClient()!=null) return session.getRemoteMediaClient().getStreamDuration();
   Player player=playbackPlayer();return player==null?0:Math.max(0,player.getDuration());
  }
  private long position() {
+  ParkedPlayback saved=actions.parkedVideo();
+  if(saved!=null)return saved.position;
   CastSession session=actions.castSession();if(session!=null && session.getRemoteMediaClient()!=null) return session.getRemoteMediaClient().getApproximateStreamPosition();
   Player player=playbackPlayer();return player==null?0:Math.max(0,player.getCurrentPosition());
  }
  private boolean seekable() {
+  if(actions.parkedVideo()!=null)return false;
   CastSession session=actions.castSession();
   if(session!=null && session.getRemoteMediaClient()!=null) return !session.getRemoteMediaClient().isLiveStream() && duration()>0;
   Player player=playbackPlayer();return player!=null && player.isCurrentMediaItemSeekable() && duration()>0;
@@ -375,7 +381,7 @@ public final class PlaybackPanel extends FrameLayout {
   progress.setVisibility(isLive?GONE:VISIBLE);
   if(isLive){time.setText("");return;}
   timeline.setEnabled(enabled);
-  if(!tracking) timeline.setProgress(enabled?(int)(position()*1000/Math.max(1,duration())):0);
+  if(!tracking) timeline.setProgress(duration()>0?(int)Math.min(1000,position()*1000/duration()):0);
   time.setText(duration()>0?getContext().getString(R.string.playback_time,clock(position()),clock(duration())):"");
  }
  private void positionCastingStatus(){
@@ -389,11 +395,17 @@ public final class PlaybackPanel extends FrameLayout {
  }
  private void updateCastingArtwork(){
   CastSession session=actions.castSession();
-  boolean casting=session!=null;
+  ParkedPlayback saved=actions.parkedVideo();
+  boolean casting=session!=null&&saved==null;
   castingArtwork.setVisibility(casting&&!fullscreenMode?VISIBLE:GONE);
-  fullscreenCast.setVisibility(casting&&fullscreenMode?VISIBLE:GONE);
+  fullscreenCast.setVisibility((casting||saved!=null)&&fullscreenMode?VISIBLE:GONE);
   fullscreenCastingStatus.show(casting&&fullscreenMode,casting&&fullscreenMode&&CastPlayback.audioOnlyVideo(getContext()));
-  if(casting&&fullscreenMode)positionCastingStatus();
+  if((casting||saved!=null)&&fullscreenMode)positionCastingStatus();
+  if(saved!=null&&fullscreenMode){
+   Object cover=saved.file!=null?saved.file:LogoRequests.model(saved.video.logoUrl,saved.video.url);
+   showFullscreenCover(saved.file!=null?saved.file.uri:saved.video.url,cover,R.drawable.ic_video);
+   return;
+  }
   if(!casting){
    expectedCastMedia=null;
    fullscreenCoverState.clear();
@@ -417,6 +429,9 @@ public final class PlaybackPanel extends FrameLayout {
    key=PodcastFolderCovers.playbackCoverIdentity(getContext(),item.file);
    fallback=R.drawable.ic_podcast_white;
   }
+  showFullscreenCover(key,cover,fallback);
+ }
+ private void showFullscreenCover(String key,Object cover,int fallback){
   if(!fullscreenCoverState.update(key,cover,fallback))return;
   com.bumptech.glide.Glide.with(getContext()).load(fullscreenCoverState.model())
    .fallback(fallback).placeholder(fallback).error(fallback).fitCenter().into(fullscreenCover);

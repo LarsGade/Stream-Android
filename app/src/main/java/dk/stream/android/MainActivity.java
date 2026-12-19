@@ -129,6 +129,8 @@ public final class MainActivity extends AppCompatActivity {
  private boolean fullscreen;
  private int panelIndex,previousOrientation,previousCutoutMode;
  private boolean fullscreenLandscape;
+ private ParkedPlayback fullscreenParkedVideo;
+ private boolean startingFullscreenParkedVideo;
  private androidx.media3.session.MediaSession videoSession;
  private boolean backgroundPlayback;
  private int videoArtworkGeneration;
@@ -290,6 +292,7 @@ public final class MainActivity extends AppCompatActivity {
   status=text("",13,Color.LTGRAY);status.setVisibility(View.GONE);status.setPadding(dp(4),0,0,dp(8));root.addView(status);
   playbackPanel=new PlaybackPanel(this,new PlaybackPanel.Actions() {
    @Override public Player player(){return MainActivity.this.player;}
+   @Override public ParkedPlayback parkedVideo(){return fullscreenParkedVideo;}
    @Override public boolean landscape(){return fullscreenLandscape;}
    @Override public void rotateFullscreen(){MainActivity.this.rotateFullscreen();}
    @Override public void pickSubtitle(){pickSubtitleFile();}
@@ -499,7 +502,7 @@ public final class MainActivity extends AppCompatActivity {
   }else if(RadioPlaybackService.selectedFile()!=null||RadioPlaybackService.selectedStation()!=null){
    startActivity(new android.content.Intent(this,AudioPlayerActivity.class).putExtra("local",false));
   }else if(ParkedPlayback.read(this)!=null){
-   openFullscreenAudio();
+   openParkedPlayback();
   }
  }
  private void collapseSettings(){if(settingsContent==null||settingsToggle==null)return;settingsContent.setVisibility(View.GONE);settingsToggle.setSelected(false);setDrawerButtonIcons(settingsToggle,R.drawable.ic_settings,R.drawable.ic_expand_more);settingsToggle.setContentDescription(UiText.text("Indstillinger, fold ud"));}
@@ -1007,6 +1010,19 @@ public final class MainActivity extends AppCompatActivity {
   List<LocalMedia> queue=RecentPlayback.fileQueue(this,choice.file);
   playLocal(choice.file,choice.position,queue,true);
  }
+ private void resumeParkedPlayback(ParkedPlayback choice){
+  if(recordingBlocked())return;
+  if(choice.video!=null||choice.file!=null&&!choice.file.audio())closeFullscreenAudio();
+  if(choice.radio!=null){
+   requestNotificationPermission();
+   androidx.core.content.ContextCompat.startForegroundService(this,RadioPlaybackService.playIntent(this,choice.radio));
+  }else if(choice.file!=null){
+   resumeParkedFile(choice);
+  }else{
+   FavoriteLists.Item item=FavoriteLists.of(new Library.Entry("",choice.video));
+   playVideoQueueItem(choice.video.kind,item,RecentPlayback.videoQueue(this,choice.video.kind,item),choice.position);
+  }
+ }
  RadioBar.VideoActions barVideoActions(Runnable openPlayer){return barVideoActions(openPlayer,false);}
  private RadioBar.VideoActions barVideoActions(Runnable openPlayer,boolean inline){
   return new RadioBar.VideoActions(){
@@ -1016,20 +1032,7 @@ public final class MainActivity extends AppCompatActivity {
    @Override public String programme(Playlist.Channel parkedChannel){return currentTvProgramme(parkedChannel);}
    public boolean stop(){if(recordingBlocked())return false;stopPlaybackState();return true;}
    public boolean openPlayingList(){return MainActivity.this.openPlayingList();}
-   public void resumeParked(ParkedPlayback choice){
-    if(recordingBlocked())return;
-    if(choice.video!=null||choice.file!=null&&!choice.file.audio())closeFullscreenAudio();
-    if(choice.radio!=null){
-     requestNotificationPermission();
-     androidx.core.content.ContextCompat.startForegroundService(MainActivity.this,RadioPlaybackService.playIntent(MainActivity.this,choice.radio));
-    }else if(choice.file!=null){
-     resumeParkedFile(choice);
-    }
-    else {
-     FavoriteLists.Item item=FavoriteLists.of(new Library.Entry("",choice.video));
-     playVideoQueueItem(choice.video.kind,item,RecentPlayback.videoQueue(MainActivity.this,choice.video.kind,item),choice.position);
-    }
-   }
+   public void resumeParked(ParkedPlayback choice){resumeParkedPlayback(choice);}
    public FavoriteLists.Item downloadItem(){return selected!=null&&selected.kind!=Playlist.Kind.TV?FavoriteLists.of(new Library.Entry("",selected)):null;}
    public Object artwork(){
     if(selected==null)return null;
@@ -1526,7 +1529,7 @@ public final class MainActivity extends AppCompatActivity {
   waitingCloudCastVideo=null;
   if(entry.image()){if(player!=null&&(LocalAudioService.current()==null||!LocalAudioService.current().audio()))player.pause();startActivity(ImageViewerActivity.intent(this,entry,queue));return;}
   if(!entry.audio()){
-   if(!CastPlayback.connected(this))exitFullscreen();
+   if(!CastPlayback.connected(this)&&!startingFullscreenParkedVideo)exitFullscreen();
    RecentPlayback.rememberVideo(this,LocalMediaPage.streamingKind(destination),FavoriteLists.of(entry));
   }
   if(CastPlayback.connected(this)){if(android.os.Build.VERSION.SDK_INT>=37&&checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")!=android.content.pm.PackageManager.PERMISSION_GRANTED){pendingCastFile=entry;pendingCastResumeParked=resumeParked;pendingCastPosition=position;pendingCastQueue=new ArrayList<>(queue);requestPermissions(new String[]{"android.permission.ACCESS_LOCAL_NETWORK"},7300);return;}CastPlayback.playLocal(this,entry,queue,position,resumeParked);if(!entry.audio()){
@@ -2361,7 +2364,7 @@ public final class MainActivity extends AppCompatActivity {
    requestPermissions(new String[]{"android.permission.ACCESS_LOCAL_NETWORK"},7304);
    return;
   }
-  resetVideoAudioMode();videoContinuation=null;if(connectedCast()==null)exitFullscreen();pendingLocalVideo=null;ParkedPlayback.clear(this);PlaybackKeyboard.hide(this);
+  resetVideoAudioMode();videoContinuation=null;if(connectedCast()==null&&!startingFullscreenParkedVideo)exitFullscreen();pendingLocalVideo=null;ParkedPlayback.clear(this);PlaybackKeyboard.hide(this);
   if(tvAnchor!=null&&(channel.kind!=Playlist.Kind.TV||!channel.url.equals(tvActiveUrl))){tvAnchor=null;tvBackupIndex=0;tvActiveUrl=null;}
   final int castRequest=++castLoadGeneration;
   videoMinimized=false;
@@ -2441,6 +2444,15 @@ public final class MainActivity extends AppCompatActivity {
  }
  private void togglePlaybackState() {
   if(recordingBlocked())return;
+  if(fullscreenParkedVideo!=null){
+   ParkedPlayback saved=fullscreenParkedVideo;
+   fullscreenParkedVideo=null;
+   startingFullscreenParkedVideo=true;
+   try{resumeParkedPlayback(saved);}
+   finally{startingFullscreenParkedVideo=false;}
+   playbackPanel.showControls();
+   return;
+  }
   if(localPlayerAttached) {startService(LocalAudioService.command(this,LocalAudioService.TOGGLE));return;}
   CastSession session=connectedCast();
   if(session!=null && session.getRemoteMediaClient()!=null) {
@@ -2517,6 +2529,18 @@ public final class MainActivity extends AppCompatActivity {
  private boolean videoInPictureInPicture(){
   return pipLayout||android.os.Build.VERSION.SDK_INT>=24&&isInPictureInPictureMode();
  }
+ void openParkedPlayback(){
+  if(fullscreen||fullscreenAudio!=null||videoInPictureInPicture())return;
+  ParkedPlayback saved=ParkedPlayback.read(this);
+  if(saved==null)return;
+  if(saved.video==null&&(saved.file==null||saved.file.audio())){
+   openFullscreenAudio();
+   return;
+  }
+  fullscreenParkedVideo=saved.withSavedTimeline(this);
+  playbackPanel.setTitle(saved.video==null?saved.file.displayFileName():saved.video.name);
+  showFullscreenVideo();
+ }
  void openFullscreenAudio(){
   if(fullscreenAudio!=null||fullscreen||videoInPictureInPicture())return;
   if((selected==null||player==null)&&ParkedPlayback.read(this)==null)return;
@@ -2553,6 +2577,9 @@ public final class MainActivity extends AppCompatActivity {
   if(fullscreen||videoInPictureInPicture())return;
   if(videoAudioOnly&&!castingVideo){openFullscreenAudio();return;}
   if(!castingVideo&&(selected==null||player==null))return;
+  showFullscreenVideo();
+ }
+ private void showFullscreenVideo(){
   closeFullscreenAudio();
   if(onVideoPage())videoMinimized=false;
   fullscreen=true;
@@ -2576,7 +2603,7 @@ public final class MainActivity extends AppCompatActivity {
  }
  private void exitFullscreen() {
   if(!fullscreen) return;
-  fullscreen=false;fullscreenLandscape=false;FullscreenScreenAwake.apply(getWindow(),false);fullscreenHost.removeView(playbackPanel);content.addView(playbackPanel,panelIndex,new LinearLayout.LayoutParams(-1,-2));fullscreenHost.setVisibility(View.GONE);drawer.setVisibility(View.VISIBLE);
+  fullscreen=false;fullscreenLandscape=false;fullscreenParkedVideo=null;FullscreenScreenAwake.apply(getWindow(),false);fullscreenHost.removeView(playbackPanel);content.addView(playbackPanel,panelIndex,new LinearLayout.LayoutParams(-1,-2));fullscreenHost.setVisibility(View.GONE);drawer.setVisibility(View.VISIBLE);
   playbackPanel.fullscreenLayout(false);showVideoPanel(!videoMinimized);video.setKeepScreenOn(playbackPanel.getVisibility()==View.VISIBLE&&player!=null&&player.isPlaying());getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
   if(android.os.Build.VERSION.SDK_INT>=28) {android.view.WindowManager.LayoutParams params=getWindow().getAttributes();params.layoutInDisplayCutoutMode=previousCutoutMode;getWindow().setAttributes(params);}
   androidx.core.view.WindowCompat.getInsetsController(getWindow(),getWindow().getDecorView()).show(androidx.core.view.WindowInsetsCompat.Type.systemBars());setRequestedOrientation(previousOrientation);hideFullscreenSystemBars();

@@ -96,6 +96,34 @@ public class MainActivityTest {
   assertEquals("",MediaDetails.fileType("Ukendt","application/octet-stream"));
  }
 
+ @Test public void startupVideoCardOpensTheRegularFullscreenVideoPlayer()throws Exception{
+  var file=new LocalMedia("content://test/parked-video","Video.mp4","video/mp4",false);
+  String saved=new org.json.JSONObject().put("file",file.playbackJson())
+   .put("position",30000).put("duration",120000).toString();
+  activity.getSharedPreferences("parked_playback",0).edit().putString("selection",saved).commit();
+  try{
+   RadioBar card=ReflectionHelpers.getField(activity,"miniBar");
+   card.refresh();
+   card.performClick();
+   PlaybackPanel panel=ReflectionHelpers.getField(activity,"playbackPanel");
+   FrameLayout host=ReflectionHelpers.getField(activity,"fullscreenHost");
+   assertSame(host,panel.getParent());
+   assertNull(ReflectionHelpers.getField(activity,"fullscreenAudio"));
+   SeekBar timeline=ReflectionHelpers.getField(panel,"timeline");
+   assertEquals(250,timeline.getProgress());
+   var application=Shadows.shadowOf(activity.getApplication());
+   assertNull(application.getNextStartedService());
+
+   View play=ReflectionHelpers.getField(panel,"play");
+   play.performClick();
+   Shadows.shadowOf(Looper.getMainLooper()).idle();
+   var service=application.getNextStartedService();
+   assertNotNull(service);
+   assertEquals(30000L,service.getLongExtra("position",-1));
+   assertSame(host,panel.getParent());
+  }finally{ParkedPlayback.clear(activity);}
+ }
+
  @Test public void startupCardUsesSavedProgressAndPreparesTheEpisodePaused()throws Exception{
   var episode=new LocalMedia("content://test/parked-episode","Episode.mp3","audio/mpeg",false).asPodcast();
   PlaybackHistory.record(activity,episode.uri,30000,120000,false,true);

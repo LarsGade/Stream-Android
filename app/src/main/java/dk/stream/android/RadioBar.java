@@ -527,7 +527,7 @@ public final class RadioBar extends SwipePlaybackBar {
   if(parked!=null){
    if(fullPlayer)return;
    Context context=getContext();
-   if(context instanceof MainActivity main)main.openFullscreenAudio();
+   if(context instanceof MainActivity main)main.openParkedPlayback();
    else context.startActivity(new Intent(context,MainActivity.class)
     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("openFullPlayer",true));
    return;
