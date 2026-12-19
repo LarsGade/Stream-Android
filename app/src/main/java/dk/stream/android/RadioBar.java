@@ -17,6 +17,7 @@ public final class RadioBar extends SwipePlaybackBar {
  private long progressPosition,progressDuration;private int dismissedSelection=-1;
  public interface VideoActions {default PlaybackPanel panel(){return null;}default boolean audioOnly(){return false;}default void showVideo(){}default String programme(Playlist.Channel parkedChannel){return "";}default boolean openPlayingList(){return false;}default boolean stop(){return true;}default FavoriteLists.Item downloadItem(){return null;}default long position(){return 0;}default long duration(){return 0;}default Object artwork(){return null;}default Player player(){return null;}default boolean upperVideoVisible(){return false;}default RadioStation radioTarget(String id,int direction){return null;}String title();boolean playing();void toggle();void open();default void resumeParked(ParkedPlayback choice){}default boolean needsLive(){return false;}default void goLive(){}default boolean liveChannel(){return false;}default boolean liveNow(){return false;}}
  private final TextView name,programmeName;
+ private final CastingStatus castingStatus;
  private final ImageView artwork;
  private final LinearLayout info;
  private final FrameLayout previewFrame;
@@ -88,6 +89,8 @@ public final class RadioBar extends SwipePlaybackBar {
   programmeName.setTextSize(13);
   PlaybackBarTitle.enable(programmeName);
   labels.addView(programmeName,new LayoutParams(-1,-2));
+  castingStatus=new CastingStatus(context,true);
+  labels.addView(castingStatus,new LayoutParams(-1,-2));
 
   showVideo=new ImageButton(context);
   showVideo.setImageResource(R.drawable.ic_video);
@@ -236,6 +239,7 @@ public final class RadioBar extends SwipePlaybackBar {
   LocalMedia podcastFile=CastPlayback.hasMedia(getContext())?(castItem==null?null:castItem.file)
    :LocalAudioService.current()!=null?LocalAudioService.current():RadioPlaybackService.selectedFile();
   boolean casting=CastPlayback.hasMedia(getContext());
+  castingStatus.show(casting);
   boolean showingVideo=!casting&&podcastFile==null&&video!=null&&!video.title().isEmpty();
   if(showingVideo){
    fallback=R.drawable.ic_video;

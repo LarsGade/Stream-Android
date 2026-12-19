@@ -61,7 +61,24 @@ public final class CastPlayback {
   }
   return info.getContentType()!=null&&info.getContentType().startsWith("audio/");
  }
- public static String title(Context context){RemoteMediaClient remote=remote(context);MediaInfo info=remote==null?null:remote.getMediaInfo();return info==null||info.getMetadata()==null?"Stream":Objects.toString(info.getMetadata().getString(MediaMetadata.KEY_TITLE),"Stream");}
+ public static String title(Context context){
+  RemoteMediaClient remote=remote(context);
+  MediaInfo info=remote==null?null:remote.getMediaInfo();
+  if(info==null)return "Stream";
+  String id=info.getContentId();
+  if(castChannel!=null&&Objects.equals(castChannelUrl,id))return castChannel.name;
+  if(artworkStation!=null&&artworkStation.url.equals(id))return artworkStation.displayName();
+  if(castQueue!=null){
+   for(LocalMedia file:castQueue.entries){
+    if(!Objects.equals(localUrls.get(file.uri),id))continue;
+    SaavnSong song=SaavnMusic.is(file.uri)?SaavnMusic.peek(SaavnMusic.id(file.uri)):null;
+    return song==null?file.displayFileName():song.title;
+   }
+  }
+  MediaMetadata metadata=info.getMetadata();
+  String reported=metadata==null?null:metadata.getString(MediaMetadata.KEY_TITLE);
+  return reported==null||reported.trim().isEmpty()?"Stream":reported;
+ }
  public static boolean currentLocal(Context context,String uri){RemoteMediaClient remote=remote(context);return remote!=null&&(remote.getPlayerState()!=MediaStatus.PLAYER_STATE_IDLE||image(context))&&remote.getMediaInfo()!=null&&Objects.equals(localUrls.get(uri),remote.getMediaInfo().getContentId());}
  public static boolean pcloud(Context context){for(String uri:localUrls.keySet())if(PcloudDocument.is(uri)&&currentLocal(context,uri))return true;return false;}
  public static boolean playingLocal(Context context,String uri){RemoteMediaClient remote=remote(context);return currentLocal(context,uri)&&remote!=null&&(remote.isPlaying()||remote.isBuffering());}

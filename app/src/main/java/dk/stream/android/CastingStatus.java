@@ -8,13 +8,15 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 final class CastingStatus extends LinearLayout {
- CastingStatus(Context context){
+ CastingStatus(Context context){this(context,false);}
+
+ CastingStatus(Context context,boolean compact){
   super(context);
-  setGravity(Gravity.CENTER);
+  setGravity(compact?Gravity.START|Gravity.CENTER_VERTICAL:Gravity.CENTER);
   setVisibility(GONE);
   float density=getResources().getDisplayMetrics().density;
   int blue=context.getColor(R.color.stream_blue);
-  int size=Math.round(20*density);
+  int size=Math.round((compact?16:20)*density);
   ImageView icon=new ImageView(context);
   icon.setImageResource(R.drawable.ic_cast_output);
   icon.setColorFilter(blue);
@@ -24,7 +26,7 @@ final class CastingStatus extends LinearLayout {
   TextView label=new TextView(context);
   label.setText(R.string.casting_status);
   label.setTextColor(blue);
-  label.setTextSize(16);
+  label.setTextSize(compact?13:16);
   LayoutParams space=new LayoutParams(-2,-2);
   space.setMarginStart(Math.round(6*density));
   addView(label,space);
