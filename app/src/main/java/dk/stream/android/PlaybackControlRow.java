@@ -41,7 +41,8 @@ class PlaybackControlRow extends LinearLayout {
  }
 
  private float availableGap(int index,int direction,int width){
-  float remaining=width/2f-direction*inkEdge(primary,direction>0);
+  float inset=12*getResources().getDisplayMetrics().density;
+  float remaining=width/2f-inset-direction*inkEdge(primary,direction>0);
   int count=0;
   for(int i=index+direction;i>=0&&i<getChildCount();i+=direction){
    View child=getChildAt(i);
