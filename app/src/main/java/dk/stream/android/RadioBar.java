@@ -90,7 +90,7 @@ public final class RadioBar extends SwipePlaybackBar {
   programmeName.setTextSize(13);
   PlaybackBarTitle.enable(programmeName);
   labels.addView(programmeName,new LayoutParams(-1,-2));
-  castingStatus=new CastingStatus(context,true);
+  castingStatus=new CastingStatus(context,!fullPlayer);
   labels.addView(castingStatus,new LayoutParams(-1,-2));
 
 
@@ -236,7 +236,6 @@ public final class RadioBar extends SwipePlaybackBar {
   LocalMedia podcastFile=CastPlayback.hasMedia(getContext())?(castItem==null?null:castItem.file)
    :LocalAudioService.current()!=null?LocalAudioService.current():RadioPlaybackService.selectedFile();
   boolean casting=CastPlayback.hasMedia(getContext());
-  castingStatus.show(casting);
   boolean showingVideo=!casting&&podcastFile==null&&video!=null&&!video.title().isEmpty();
   if(showingVideo){
    fallback=R.drawable.ic_video;
@@ -281,6 +280,7 @@ public final class RadioBar extends SwipePlaybackBar {
   boolean podcast=sharedPodcastCover||OnlinePodcast.episode(mediaKey)||MediaFallback.podcast(podcastFile);
   if(podcast)fallback=R.drawable.ic_podcast_white;
   boolean audioOnly=!casting&&parked==null&&video!=null&&video.audioOnly();
+  castingStatus.show(casting,audioOnly||casting&&CastPlayback.audioOnlyVideo(getContext()));
   showVideo.setVisibility(audioOnly&&videoControls==null?VISIBLE:GONE);
   boolean shown=!title.isEmpty()&&(!casting||dismissedSelection!=CastPlayback.selection());
   setVisibility(shown?VISIBLE:GONE);

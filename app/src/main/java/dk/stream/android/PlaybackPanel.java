@@ -391,7 +391,7 @@ public final class PlaybackPanel extends FrameLayout {
   boolean casting=session!=null;
   castingArtwork.setVisibility(casting&&!fullscreenMode?VISIBLE:GONE);
   fullscreenCast.setVisibility(casting&&fullscreenMode?VISIBLE:GONE);
-  fullscreenCastingStatus.show(casting&&fullscreenMode);
+  fullscreenCastingStatus.show(casting&&fullscreenMode,casting&&fullscreenMode&&CastPlayback.audioOnlyVideo(getContext()));
   if(casting&&fullscreenMode)positionCastingStatus();
   if(!casting){
    expectedCastMedia=null;

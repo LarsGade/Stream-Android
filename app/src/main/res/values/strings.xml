@@ -253,4 +253,6 @@
  <string name="playback_restart">Start forfra</string>
  <string name="confirm_video_audio_only">Vil du skifte til kun lyd?</string>
  <string name="confirm_video_and_audio">Vil du skifte til video og lyd?</string>
+ <string name="audio_only_status">Kun lyd</string>
+ <string name="casting_audio_only_status">Casting kun med lyd</string>
 </resources>

@@ -13,6 +13,20 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=28)
 public class FullscreenOutputButtonsTest {
+ @Test public void playbackBadgeShowsAudioOnlyAndCastTogether(){
+  var context=RuntimeEnvironment.getApplication();
+  var badge=new CastingStatus(context,true);
+  var label=(TextView)badge.getChildAt(1);
+  badge.show(false,true);
+  assertEquals(View.VISIBLE,badge.getVisibility());
+  assertEquals(context.getString(R.string.audio_only_status),label.getText());
+  badge.show(true,true);
+  assertEquals(context.getString(R.string.casting_audio_only_status),label.getText());
+  badge.show(true,false);
+  assertEquals(context.getString(R.string.casting_status),label.getText());
+  badge.show(false,false);
+  assertEquals(View.GONE,badge.getVisibility());
+ }
  @Test public void muteIconFollowsTheActualMediaVolume(){
   var context=RuntimeEnvironment.getApplication();
   var audio=context.getSystemService(android.media.AudioManager.class);
@@ -138,14 +152,14 @@ public class FullscreenOutputButtonsTest {
  @Test public void theBlueCastingLabelFollowsTheIcon(){
   var context=new android.view.ContextThemeWrapper(RuntimeEnvironment.getApplication(),R.style.AppTheme);
   CastingStatus status=new CastingStatus(context);
-  status.show(true);
+  status.show(true,false);
 
   assertEquals(View.VISIBLE,status.getVisibility());
   assertTrue(status.getChildAt(0) instanceof android.widget.ImageView);
   TextView label=(TextView)status.getChildAt(1);
   assertEquals(context.getString(R.string.casting_status),label.getText().toString());
   assertEquals(context.getColor(R.color.stream_blue),label.getCurrentTextColor());
-  status.show(false);
+  status.show(false,false);
   assertEquals(View.GONE,status.getVisibility());
  }
 }

@@ -61,6 +61,15 @@ public final class CastPlayback {
   }
   return info.getContentType()!=null&&info.getContentType().startsWith("audio/");
  }
+ static boolean audioOnlyVideo(Context context){
+  RemoteMediaClient remote=remote(context);
+  MediaInfo info=remote==null?null:remote.getMediaInfo();
+  if(info==null||info.getContentType()==null||!info.getContentType().startsWith("audio/"))return false;
+  String id=info.getContentId();
+  if(castChannel!=null&&Objects.equals(castChannelUrl,id))return true;
+  int index=fileIndex(remote);
+  return index>=0&&!castQueue.entries.get(index).audio()&&!castQueue.entries.get(index).image();
+ }
  public static String title(Context context){
   RemoteMediaClient remote=remote(context);
   MediaInfo info=remote==null?null:remote.getMediaInfo();

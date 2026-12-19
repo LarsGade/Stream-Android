@@ -278,4 +278,6 @@
  <string name="playback_restart">Start over</string>
  <string name="confirm_video_audio_only">Switch to audio only?</string>
  <string name="confirm_video_and_audio">Switch to video and audio?</string>
+ <string name="audio_only_status">Audio only</string>
+ <string name="casting_audio_only_status">Casting audio only</string>
 </resources>
