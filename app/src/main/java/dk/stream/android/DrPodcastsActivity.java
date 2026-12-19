@@ -727,11 +727,6 @@ public final class DrPodcastsActivity extends AppCompatActivity {
  }
 
  private void play(LocalMedia entry) {
-  PlaybackStartChoice.show(this,entry.displayName(),PlaybackHistory.resume(this,entry),
-   position->play(entry,position));
- }
-
- private void play(LocalMedia entry,long position) {
   PlaybackKeyboard.hide(this);
   entry=entry.asPodcast();
   List<LocalMedia> queue = new ArrayList<>();
@@ -762,7 +757,7 @@ public final class DrPodcastsActivity extends AppCompatActivity {
   for(LocalMedia file:queue)PlaybackListOrigin.remember(file.uri,origin);
   PlaybackListOrigin.remember(entry.uri,origin);
   if (!entry.audio() && main != null && !main.isDestroyed()) {
-   main.playPodcastVideo(entry, queue,position);
+   main.playPodcastVideo(entry, queue);
    finish();
    return;
   }
@@ -770,26 +765,24 @@ public final class DrPodcastsActivity extends AppCompatActivity {
   if (cast && android.os.Build.VERSION.SDK_INT >= 37
       && checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
    pending = entry;
-   pendingPosition=position;
    requestPermissions(new String[]{"android.permission.ACCESS_LOCAL_NETWORK"}, 7451);
    return;
   }
-  if (cast) CastPlayback.playLocal(this, entry, queue, position);
+  if (cast) CastPlayback.playLocal(this, entry, queue, PlaybackHistory.get(this, entry.uri).resume());
   else {
    if (main != null && !main.isDestroyed()) main.stopVideoForMusic();
-   ContextCompat.startForegroundService(this, LocalAudioService.playIntent(this, entry, queue).putExtra("position",position));
+   ContextCompat.startForegroundService(this, LocalAudioService.playIntent(this, entry, queue));
   }
  }
 
  private LocalMedia pending;
- private long pendingPosition;
 
  @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] grants) {
   super.onRequestPermissionsResult(request, permissions, grants);
   if (request != 7451) return;
   LocalMedia entry = pending;
   pending = null;
-  if (entry != null && grants.length > 0 && grants[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) play(entry,pendingPosition);
+  if (entry != null && grants.length > 0 && grants[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) play(entry);
  }
 
  @Override protected void onResume(){

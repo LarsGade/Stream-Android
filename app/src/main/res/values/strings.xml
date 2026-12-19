@@ -249,6 +249,4 @@
  <string name="car_output_connected">Android Auto er tilsluttet</string>
  <string name="video_orientation_landscape">Skift til liggende</string>
  <string name="video_orientation_portrait">Skift til stående</string>
- <string name="playback_continue">Fortsæt</string>
- <string name="playback_restart">Start forfra</string>
 </resources>

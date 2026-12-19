@@ -23,12 +23,7 @@ final class PlaybackTracker implements Player.Listener {
  private void capture(boolean force){if(closed||live()||historyDisabled(player.getCurrentMediaItem()))return;String key=key(player.getCurrentMediaItem());long duration=player.getDuration(),position=player.getCurrentPosition();if(key.isEmpty()||duration<=0)return;lastKey=key;lastPosition=position;lastDuration=duration;PlaybackHistory.record(context,key,position,duration,player.getPlaybackState()==Player.STATE_ENDED,force);}
  @Override public void onEvents(Player source,Player.Events events){capture(!source.getPlayWhenReady()||source.getPlaybackState()==Player.STATE_ENDED);}
  @Override public void onPositionDiscontinuity(Player.PositionInfo old,Player.PositionInfo next,int reason){if(SystemClock.elapsedRealtime()<ignoreOldUntil)return;String key=key(old.mediaItem);boolean wasLive=old.mediaItem!=null&&old.mediaItem.mediaMetadata.extras!=null&&old.mediaItem.mediaMetadata.extras.getBoolean("history_live",false);if(wasLive||historyDisabled(old.mediaItem))return;long duration=key.equals(lastKey)?lastDuration:PlaybackHistory.get(context,key).duration;PlaybackHistory.record(context,key,old.positionMs,duration,reason==Player.DISCONTINUITY_REASON_AUTO_TRANSITION,true);}
- @Override public void onMediaItemTransition(MediaItem item,int reason){
-  if(reason==Player.MEDIA_ITEM_TRANSITION_REASON_AUTO&&!lastKey.isEmpty())
-   PlaybackHistory.record(context,lastKey,lastDuration,lastDuration,true,true);
-  lastKey="";
-  lastDuration=0;
- }
+ @Override public void onMediaItemTransition(MediaItem item,int reason){if(reason==Player.MEDIA_ITEM_TRANSITION_REASON_AUTO&&!lastKey.isEmpty())PlaybackHistory.record(context,lastKey,lastDuration,lastDuration,true,true);lastKey="";lastDuration=0;if((reason==Player.MEDIA_ITEM_TRANSITION_REASON_AUTO||reason==Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)&&!historyDisabled(item)){String key=key(item);long position=PlaybackHistory.get(context,key).resume();if(position>0)handler.post(()->{if(!closed&&key.equals(key(player.getCurrentMediaItem())))player.seekTo(position);});}}
  static void flushAll(){for(PlaybackTracker tracker:new ArrayList<>(trackers.values()))tracker.capture(true);}
  static void detachAll(){for(ExoPlayer player:new ArrayList<>(trackers.keySet()))detach(player);}
  static void resetPlayers(){for(PlaybackTracker tracker:new ArrayList<>(trackers.values())){tracker.handler.removeCallbacksAndMessages(null);tracker.handler.post(tracker.tick);tracker.lastKey="";tracker.lastDuration=0;tracker.ignoreOldUntil=SystemClock.elapsedRealtime()+2000;if(!tracker.live()&&tracker.player.getCurrentMediaItem()!=null)tracker.player.seekTo(0);}}

@@ -140,7 +140,7 @@ public final class CastPlayback {
   int request=selection();
   cloudVideoRetried=true;
   localLoadPending=true;
-  long position=Math.max(0,cloudVideoPosition);
+  long position=Math.max(cloudVideoPosition,PlaybackHistory.resume(application,file));
   new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{
    if(!selectionCurrent(request))return;
    if(remote(application)!=remote||remote.getPlayerState()!=MediaStatus.PLAYER_STATE_IDLE
