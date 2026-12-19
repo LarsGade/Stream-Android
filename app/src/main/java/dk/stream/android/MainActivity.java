@@ -343,7 +343,7 @@ public final class MainActivity extends AppCompatActivity {
    public void pickFiles() {pickLocal(false);}
    public void pickFolder() {replacingLocalFolder=null;pickLocal(true);}
    public void changeFolder(LocalMedia entry) {replacingLocalFolder=entry.uri;pickLocal(true);}
-   public void play(LocalMedia entry) {List<LocalMedia> queue=localPanel.playbackEntries();rememberFileList(entry,queue);playLocal(entry.withHistoryDisabled(!localPanel.remembersProgress()),0,queue);localPanel.refreshStreamingResults();}
+   public void play(LocalMedia entry) {List<LocalMedia> queue=localPanel.playbackEntries();rememberFileList(entry,queue);chooseLocalPlayback(entry.withHistoryDisabled(!localPanel.remembersProgress()),queue);localPanel.refreshStreamingResults();}
    public boolean playing(LocalMedia entry){return isFilePlaying(entry);}
    public List<Library.Entry> searchStreams(Playlist.Kind kind,String query,int limit){return combinedCatalog.search(kind,query,limit);}
    public List<Library.Entry> searchSeries(String query,int limit){return seriesIndex.searchSeries(query,limit);}
@@ -366,7 +366,7 @@ public final class MainActivity extends AppCompatActivity {
   pcloudPanel=new PcloudPanel(this,new PcloudPanel.Actions(){
    public void folderSearchChanged(String query){destinationSearch.setTextSilently(query);}
    public void signIn(){showPcloudLogin(()->openDestination("Cloud",false));}
-   public Library library(){return library;}public boolean save(Runnable mutation){return changeLibrary(mutation);}public void play(LocalMedia entry,List<LocalMedia> queue){rememberFileList(entry,queue);playLocal(entry.withHistoryDisabled(true),0,queue);}public boolean playing(LocalMedia entry){return isFilePlaying(entry);}public void navigationChanged(boolean inside){}
+   public Library library(){return library;}public boolean save(Runnable mutation){return changeLibrary(mutation);}public void play(LocalMedia entry,List<LocalMedia> queue){rememberFileList(entry,queue);chooseLocalPlayback(entry.withHistoryDisabled(true),queue);}public boolean playing(LocalMedia entry){return isFilePlaying(entry);}public void navigationChanged(boolean inside){}
   });pcloudPanel.setVisibility(View.GONE);root.addView(pcloudPanel,new LinearLayout.LayoutParams(-1,0,1));
   favoriteHub=new FavoriteHub(this,new FavoriteHub.Actions(){
    public void folderSearchChanged(String query){destinationSearch.setTextSilently(query);}
@@ -376,8 +376,7 @@ public final class MainActivity extends AppCompatActivity {
    public void openMusic(){MainActivity.this.openMusic();}
    public void playRecent(LocalMedia file){
     if(recordingBlocked())return;
-    playLocal(file,PlaybackHistory.resume(MainActivity.this,file),
-     RecentPlayback.fileQueue(MainActivity.this,file),true);
+    chooseLocalPlayback(file,RecentPlayback.fileQueue(MainActivity.this,file));
    }
    public void home(){showFavoritesHome();}
    public void openPage(String name){openDestination(name);}
@@ -389,7 +388,7 @@ public final class MainActivity extends AppCompatActivity {
     if(kind!=null&&item.radio==null&&(item.file==null||!item.file.audio()&&!item.file.image())){
      playListedVideo(kind,item,favoriteHub.videoQueue(),false);
     }else if(item.radio!=null)radioPanel.play(item.radio);
-    else{rememberFileList(item.file,queue);playLocal(item.file,0,queue);}
+    else{rememberFileList(item.file,queue);chooseLocalPlayback(item.file,queue);}
    }
    public boolean playing(FavoriteLists.Item item){return item.stream!=null?isChannelPlaying(item.stream.channel):item.radio!=null?RadioPlaybackService.playing(item.radio.id)||CastPlayback.hasMedia(MainActivity.this)&&CastPlayback.title(MainActivity.this).equals(item.radio.displayName()):isFilePlaying(item.file);}
   });favoriteHub.setVisibility(View.GONE);root.addView(favoriteHub,new LinearLayout.LayoutParams(-1,0,1));
@@ -1508,16 +1507,17 @@ public final class MainActivity extends AppCompatActivity {
    }))refreshMediaPage(LocalMediaPage.hasSources(mediaPage)?mediaPage:"Lokale filer");if(incomplete) UiText.toast(this,"En eller flere filer kunne ikke tilføjes. Vælg lyd/video fra en placering med varig læseadgang.",Toast.LENGTH_LONG).show();});
   });
  }
- void playPodcastVideo(LocalMedia entry,List<LocalMedia> queue){playLocal(entry,0,queue);}
- private void playLocal(LocalMedia entry) {playLocal(entry,PlaybackHistory.resume(this,entry));}
- private void playLocal(LocalMedia entry,long position) {playLocal(entry,position,localPanel.playbackEntries());}
+ void playPodcastVideo(LocalMedia entry,List<LocalMedia> queue,long position){playLocal(entry,position,queue);}
+ private void chooseLocalPlayback(LocalMedia entry,List<LocalMedia> queue){
+  PlaybackStartChoice.show(this,entry.displayName(),PlaybackHistory.resume(this,entry),
+   position->playLocal(entry,position,queue));
+ }
  private void playLocal(LocalMedia entry,long position,List<LocalMedia> queue) {
   playLocal(entry,position,queue,false);
  }
  private void playLocal(LocalMedia entry,long position,List<LocalMedia> queue,boolean resumeParked) {
   if(recordingBlocked())return;resetVideoAudioMode();videoContinuation=null;PlaybackKeyboard.hide(this);
   waitingCloudCastVideo=null;
-  if(!resumeParked&&!continuingVideoQueue&&position<=0)position=PlaybackHistory.resume(this,entry);
   if(entry.image()){if(player!=null&&(LocalAudioService.current()==null||!LocalAudioService.current().audio()))player.pause();startActivity(ImageViewerActivity.intent(this,entry,queue));return;}
   if(!entry.audio()){
    if(!CastPlayback.connected(this))exitFullscreen();
@@ -1544,6 +1544,7 @@ public final class MainActivity extends AppCompatActivity {
     &&new LocalQueue(queue,entry).matchesOrder(new LocalQueue(LocalAudioService.queue(),current))
     &&currentPlayer!=null&&currentPlayer.getPlayWhenReady()
     &&currentPlayer.getPlaybackState()!=Player.STATE_IDLE&&currentPlayer.getPlaybackState()!=Player.STATE_ENDED){
+   if(!currentPlayer.isCurrentMediaItemLive())currentPlayer.seekTo(position);
    if(!entry.audio()){
     if(!continuingVideoQueue)beginVideoPage();
     acceptLocalPlayback=true;
@@ -2229,10 +2230,8 @@ public final class MainActivity extends AppCompatActivity {
   if(recordingBlocked())return;
   List<FavoriteLists.Item> queue=recent?RecentPlayback.videoQueue(this,kind,item):displayed;
   if(!recent||PlaybackListOrigin.location(videoUri(item))==null)rememberItemList(item,queue);
-  playVideoQueueItem(kind,item,queue);
- }
- private void playVideoQueueItem(Playlist.Kind kind,FavoriteLists.Item item,List<FavoriteLists.Item> queue){
-  playVideoQueueItem(kind,item,queue,-1);
+  long position=item.file!=null?PlaybackHistory.resume(this,item.file):savedVideoPosition(item.stream.channel);
+  PlaybackStartChoice.show(this,item.name(),position,start->playVideoQueueItem(kind,item,queue,start));
  }
  private void playVideoQueueItem(Playlist.Kind kind,FavoriteLists.Item item,List<FavoriteLists.Item> queue,long position){
   RecentPlayback.rememberVideo(this,kind,item);
@@ -2251,7 +2250,7 @@ public final class MainActivity extends AppCompatActivity {
    if(nativeQueue){
     for(FavoriteLists.Item candidate:queue)if(candidate.file!=null)files.add(candidate.file);
    }else files.add(item.file);
-   playLocal(item.file,0,files);
+   playLocal(item.file,Math.max(0,position),files);
    if(nativeQueue)return;
   }
   for(int i=0;i<queue.size();i++){
@@ -2279,7 +2278,7 @@ public final class MainActivity extends AppCompatActivity {
   tvAnchor=null;tvBackupIndex=0;tvActiveUrl=null;
   if(entry.channel.seriesId==null){
    RecentPlayback.rememberVideo(this,entry.channel.kind,FavoriteLists.of(entry));
-   play(entry.channel);
+   PlaybackStartChoice.show(this,entry.channel.name,savedVideoPosition(entry.channel),position->play(entry.channel,position));
    localPanel.refreshStreamingResults();
    return;
   }
@@ -2341,6 +2340,12 @@ public final class MainActivity extends AppCompatActivity {
    try{TvRecordingService.start(this,channel);playbackPanel.refresh();}catch(RuntimeException error){UiText.toast(this,"Optagelsen kunne ikke startes.",Toast.LENGTH_LONG).show();}
   }).show();
  }
+ private long savedVideoPosition(Playlist.Channel channel){
+  if(channel.kind==Playlist.Kind.TV)return 0;
+  PlaybackMark previous=PlaybackHistory.get(this,channel.url);
+  if(previous.duration>0)return previous.resume();
+  return library.lastPlayed!=null&&library.lastPlayed.url.equals(channel.url)?library.lastPlayedPosition:0;
+ }
  private void play(Playlist.Channel channel){play(channel,-1);}
  private void play(Playlist.Channel channel,long requestedPosition) {
   if(recordingBlocked())return;
@@ -2360,7 +2365,7 @@ public final class MainActivity extends AppCompatActivity {
   status.setVisibility(View.VISIBLE);
   boolean same=selected!=null && selected.url.equals(channel.url);
   if(!same) resumePosition=0;else rememberPlayback();
-  if(channel.url.startsWith("content:")){playLocal(new LocalMedia(channel.url,channel.name,"video/*",false));return;}
+  if(channel.url.startsWith("content:")){playLocal(new LocalMedia(channel.url,channel.name,"video/*",false),requestedPosition>=0?requestedPosition:savedVideoPosition(channel),localPanel.playbackEntries());return;}
   if(!continuingVideoQueue&&!same)beginVideoPage();
   selected=channel;PlaybackMark previous=PlaybackHistory.get(this,channel.url);long legacyPosition=library.lastPlayed!=null&&library.lastPlayed.url.equals(channel.url)?library.lastPlayedPosition:resumePosition;long savedPosition=channel.kind==Playlist.Kind.TV?0:requestedPosition>=0?requestedPosition:previous.duration>0?previous.resume():legacyPosition;changeLibrary(()->{library.lastPlayed=tvAnchor!=null?tvAnchor.channel:channel;library.lastPlayedPosition=savedPosition;});CastSession session=connectedCast();playbackPanel.setTitle(channel.name);showVideoPanel(true);if(session==null)playbackPanel.hideControls();status.setVisibility(View.GONE);hideFullscreenSystemBars();
   if(session!=null && session.isConnected() && session.getRemoteMediaClient()!=null) {
