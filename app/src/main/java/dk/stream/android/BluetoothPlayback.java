@@ -165,7 +165,10 @@ final class BluetoothPlayback {
   carDisconnectedAt=SystemClock.elapsedRealtime();
   clear();
   for(ExoPlayer player:new java.util.ArrayList<>(players.keySet())){
-   if(player.getPlayWhenReady())player.pause();
+   if(player.getPlayWhenReady()){
+    PlaybackTracker.beforeCarPause(player);
+    player.pause();
+   }
   }
  }
 

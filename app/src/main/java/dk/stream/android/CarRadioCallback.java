@@ -161,6 +161,13 @@ public final class CarRadioCallback implements MediaLibrarySession.Callback {
    session.getPlayer().setMediaItems(selection.mediaItems,selection.startIndex,selection.startPositionMs);
   }
   Player player=session.getPlayer();
+  if(selection==null&&initial!=null&&initial.startsWith("file:")){
+   LocalMedia file=playingPhoneAudio(session)?LocalAudioService.current():CarAudioCatalog.file(player.getCurrentMediaItem());
+   if(file!=null&&!file.historyDisabled&&!PlaybackHistory.music(file)){
+    PlaybackMark saved=PlaybackHistory.get(catalog.context(),file.uri);
+    if(saved.duration>0&&saved.resume()!=player.getCurrentPosition())player.seekTo(saved.resume());
+   }
+  }
   if(player.getPlaybackState()==Player.STATE_ENDED)player.seekToDefaultPosition();
   if(player.getPlaybackState()==Player.STATE_IDLE)player.prepare();
   player.play();
