@@ -28,7 +28,6 @@ public final class CarRadioCallback implements MediaLibrarySession.Callback {
   this.phonePlaybackChanged=phonePlaybackChanged;
   this.useOwnPlayer=useOwnPlayer;
  }
- long controllerSince(){return hasCarController()?firstCarConnectionAt:-1;}
  boolean hasCarController(){return !carConnections.isEmpty();}
  private final Set<MediaSession.ControllerInfo> carConnections=new HashSet<>();
  private final CarRadioCatalog catalog;private final Runnable liveAction,previousAction,nextAction,fileStopAction;
@@ -124,7 +123,7 @@ public final class CarRadioCallback implements MediaLibrarySession.Callback {
   });
   Futures.addCallback(resume,new FutureCallback<MediaSession.MediaItemsWithStartPosition>(){
    public void onSuccess(MediaSession.MediaItemsWithStartPosition value){
-    if(value!=null)main.postDelayed(()->resumeAfterProjection(session,initial,value,connection),CarStartup.SETTLE_MS);
+    if(value!=null)resumeAfterProjection(session,initial,value,connection);
    }
    public void onFailure(Throwable failure){}
   },androidx.core.content.ContextCompat.getMainExecutor(catalog.context()));
@@ -135,9 +134,9 @@ public final class CarRadioCallback implements MediaLibrarySession.Callback {
     ||session.getPlayer().getCurrentMediaItem()!=initial||carConnections.isEmpty()||BluetoothPlayback.hasActivePlayback()
     ||ExternalOutputState.pending()||CastPlayback.connected(catalog.context())||session.getPlayer().getPlayWhenReady()
     ||LocalAudioService.player()!=null&&LocalAudioService.player().getPlayWhenReady())return;
-  if(!AndroidAutoConnection.stableProjection(CarStartup.SETTLE_MS)||BluetoothPlayback.routesToPhone()){
+  if(!AndroidAutoConnection.readyForPlayback()){
    if(SystemClock.elapsedRealtime()-firstCarConnectionAt<AUTOPLAY_TIMEOUT_MS)
-    main.postDelayed(()->resumeAfterProjection(session,initial,selection,connection),500);
+    main.postDelayed(()->resumeAfterProjection(session,initial,selection,connection),100);
    return;
   }
   session.getPlayer().setMediaItems(selection.mediaItems,selection.startIndex,selection.startPositionMs);

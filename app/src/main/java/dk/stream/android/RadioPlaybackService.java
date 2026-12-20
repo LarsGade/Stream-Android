@@ -32,7 +32,6 @@ public final class RadioPlaybackService extends MediaLibraryService {
  }
  private static RadioPlaybackService active;
  static void stopForSourceSwitch(Context context){RadioPlaybackService service=active;if(service!=null)service.stopRadioPlayback();else context.stopService(new Intent(context,RadioPlaybackService.class));}
- static long carControllerSince(){return hasCarController()?active.carCallback.controllerSince():-1;}
  static boolean hasCarController(){
   return active!=null&&active.carCallback!=null&&active.carCallback.hasCarController();
  }

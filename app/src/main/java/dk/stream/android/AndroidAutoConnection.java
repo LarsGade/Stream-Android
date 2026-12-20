@@ -7,7 +7,6 @@ import android.content.IntentFilter;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.SystemClock;
 import androidx.core.content.ContextCompat;
 import java.util.concurrent.Executors;
 
@@ -21,7 +20,6 @@ final class AndroidAutoConnection {
  private static Context application;
  private static int clients,generation;
  private static boolean projected,streamDetached;
- private static long projectedSince=-1;
  private static final BroadcastReceiver receiver=new BroadcastReceiver(){
   @Override public void onReceive(Context context,Intent intent){readState();}
  };
@@ -39,7 +37,6 @@ final class AndroidAutoConnection {
   application.unregisterReceiver(receiver);
   application=null;
   projected=false;
-  projectedSince=-1;
   streamDetached=false;
  }
 
@@ -60,22 +57,18 @@ final class AndroidAutoConnection {
 
  static boolean projected(){return projected;}
 
- static boolean stableProjection(long milliseconds){
-  return projected&&SystemClock.elapsedRealtime()-projectedSince>=milliseconds;
- }
-
- static long startupRemaining(){
-  return CarStartup.remaining(SystemClock.elapsedRealtime(),RadioPlaybackService.carControllerSince(),projectedSince);
+ static boolean readyForPlayback(){
+  return CarStartup.ready(projected,streamDetached,BluetoothPlayback.routesToPhone());
  }
 
  static boolean blockStart(androidx.media3.session.MediaSession session,androidx.media3.session.MediaSession.ControllerInfo controller){
   if(controller==null)return false;
   String name=controller.getPackageName();
   boolean companion=session.isAutoCompanionController(controller)||"com.google.android.projection.gearhead".equals(name);
-  if(companion)return streamDetached||!stableProjection(CarStartup.SETTLE_MS)||startupRemaining()>0||BluetoothPlayback.routesToPhone();
-  if(session.isAutomotiveController(controller))return streamDetached||startupRemaining()>0;
+  if(companion)return !readyForPlayback();
+  if(session.isAutomotiveController(controller))return streamDetached;
   return ("com.android.bluetooth".equals(name)
-    ||"android.media.session.MediaController".equals(name))&&(startupRemaining()>0||BluetoothPlayback.recentlyDisconnected());
+    ||"android.media.session.MediaController".equals(name))&&(available()?!readyForPlayback():BluetoothPlayback.recentlyDisconnected());
  }
 
  static boolean available(){return projected||RadioPlaybackService.hasCarController();}
@@ -91,11 +84,9 @@ final class AndroidAutoConnection {
  static void updateProjection(int state){
   if(state==2&&!projected){
    projected=true;
-   projectedSince=SystemClock.elapsedRealtime();
    RadioPlaybackService.phonePlaybackChanged();
   }else if(state!=2&&projected){
    projected=false;
-   projectedSince=-1;
    streamDetached=false;
    BluetoothPlayback.pauseForCarDisconnect();
    RadioPlaybackService.carOutputChanged();

@@ -36,7 +36,7 @@ final class BluetoothPlayback {
  }
 
  static boolean routesToPhone(){
-  if(manager==null)return false;
+  if(manager==null)return true;
   try{
    AudioDeviceInfo preferred=BluetoothOutputButton.preferred(application);
    if(preferred!=null)return phoneDevice(preferred);
@@ -63,12 +63,13 @@ final class BluetoothPlayback {
 
  private static final Runnable reconnect=BluetoothPlayback::resumeAfterRouteChange;
  private static void resumeAfterRouteChange(){
-  long remaining=AndroidAutoConnection.startupRemaining();
-  if(remaining>0){
-   handler.postDelayed(reconnect,remaining);
+  boolean car=AndroidAutoConnection.available();
+  boolean waitingForCar=car&&!AndroidAutoConnection.readyForPlayback();
+  if(waitingForCar&&!AndroidAutoConnection.streamDetached()&&recent(routeChangedAt)){
+   handler.postDelayed(reconnect,100);
    return;
   }
-  if(recentlyDisconnected()||((lostExternalOutput||AndroidAutoConnection.available())&&routesToPhone())){
+  if(waitingForCar||!car&&(recentlyDisconnected()||lostExternalOutput&&routesToPhone())){
    clear();
    return;
   }
@@ -121,7 +122,9 @@ final class BluetoothPlayback {
 
  private static void scheduleResume(){
   handler.removeCallbacks(reconnect);
-  if(state.pending()!=null)handler.postDelayed(reconnect,ROUTE_SETTLE_MS);
+  if(state.pending()==null)return;
+  if(AndroidAutoConnection.available())handler.post(reconnect);
+  else handler.postDelayed(reconnect,ROUTE_SETTLE_MS);
  }
 
  static boolean waitingForOutput(Player player){return player!=null&&state.pending()==player;}

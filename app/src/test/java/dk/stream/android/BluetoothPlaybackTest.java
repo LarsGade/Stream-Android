@@ -37,21 +37,16 @@ public class BluetoothPlaybackTest {
   return device;
  }
 
- @Test public void aBriefProjectionNeverQualifiesForAutoplay(){
-  var looper=Shadows.shadowOf(Looper.getMainLooper());
-  AndroidAutoConnection.updateProjection(0);
+ @Test public void projectionAloneCannotStartOnPhoneSpeaker(){
+  Context context=RuntimeEnvironment.getApplication();
+  var audio=Shadows.shadowOf(context.getSystemService(AudioManager.class));
+  ExoPlayer player=new ExoPlayer.Builder(context).build();
+  BluetoothPlayback.register(context,player,player::play);
+  audio.setOutputDevices(List.of(namedDevice(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,"Telefon")));
+  AndroidAutoConnection.updateProjection(2);
   try{
-   AndroidAutoConnection.updateProjection(2);
-   looper.idleFor(Duration.ofSeconds(2));
-   assertFalse(AndroidAutoConnection.stableProjection(3000));
-   AndroidAutoConnection.updateProjection(0);
-   looper.idleFor(Duration.ofSeconds(2));
-   assertFalse(AndroidAutoConnection.stableProjection(3000));
-
-   AndroidAutoConnection.updateProjection(2);
-   looper.idleFor(Duration.ofSeconds(3));
-   assertTrue(AndroidAutoConnection.stableProjection(3000));
-  }finally{AndroidAutoConnection.updateProjection(0);}
+   assertFalse(AndroidAutoConnection.readyForPlayback());
+  }finally{AndroidAutoConnection.updateProjection(0);BluetoothPlayback.unregister(player);player.release();}
  }
 
  @Test public void projectionDisconnectCancelsPendingRouteResumeAndPausesEvenWithTheSessionOpen(){
