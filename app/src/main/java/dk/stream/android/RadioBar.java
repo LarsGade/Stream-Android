@@ -496,7 +496,10 @@ public final class RadioBar extends SwipePlaybackBar {
   getContext().startService(RadioPlaybackService.internalIntent(getContext(),RadioPlaybackService.TRANSPORT_TOGGLE));post(this::refresh);
  }
  private void openCover(){
-  if(parked!=null){open();return;}
+  if(parked!=null){
+   if(!PlaybackListOrigin.openParked(getContext(),parked))open();
+   return;
+  }
   if(PlaybackListOrigin.open(getContext(),PlaybackListOrigin.activeKey(getContext())))return;
   if(video==null||!video.openPlayingList())open();
  }

@@ -913,6 +913,20 @@ public class MainActivityTest {
    if(button!=play)assertEquals(30,button.getWidth()-button.getPaddingLeft()-button.getPaddingRight());
   }
  }
+ @Test public void tappingFullscreenCoverOpensThePlayingListWithOneTap(){
+  String key="https://example.org/cast-movie.mp4";
+  PlaybackListOrigin.remember(key,new PlaybackListOrigin.MainList("Film",true,"Min film",
+   List.of(),List.of(),null,-1,-1));
+  PlaybackPanel panel=ReflectionHelpers.getField(activity,"playbackPanel");
+  panel.fullscreenLayout(true);
+  panel.expectCastMedia(key);
+  View cover=ReflectionHelpers.getField(panel,"fullscreenCover");
+  assertTrue(cover.performClick());
+  assertEquals("Film",ReflectionHelpers.getField(activity,"destination"));
+  MusicSearchField search=ReflectionHelpers.getField(activity,"destinationSearch");
+  assertEquals("Min film",search.input.getText().toString());
+ }
+
  @Test public void tappingFullscreenCastCoverShowsPlaybackControls(){
   PlaybackPanel panel=ReflectionHelpers.getField(activity,"playbackPanel");
   panel.fullscreenLayout(true);

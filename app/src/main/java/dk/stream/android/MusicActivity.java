@@ -96,8 +96,9 @@ public final class MusicActivity extends VideoBrowseActivity {
   });
   more=small(UiText.text("Vis flere"),()->{if(selectedEntity!=null)openCollection(selectedEntity,true);else search(true);});more.setVisibility(View.GONE);root.addView(more,new LinearLayout.LayoutParams(-1,dp(40)));
   getOnBackPressedDispatcher().addCallback(this,new androidx.activity.OnBackPressedCallback(true){@Override public void handleOnBackPressed(){if(!backWithinMusic())navigateBack();}});
-  mainActivity=videoHost.get();if(mainActivity!=null&&mainActivity.isDestroyed())mainActivity=null;playbackBar=new RadioBar(this,()->{},mainActivity==null?null:mainActivity.barVideoActions(this::openVideoPlayer));PlaybackDock.placeBelowContent(root,playbackBar);if(saved==null&&!getIntent().hasExtra("artistSong")&&(getIntent().hasExtra("startupFavorites")?getIntent().getBooleanExtra("startupFavorites",false):Boolean.TRUE.equals(library.pageFavorites.get("Musik"))))showFavorites();if(saved!=null){searchBox.setTextSilently(saved.getString("query",""));if(saved.getBoolean("favorites")){if(saved.containsKey("favoriteReturnCollectionId"))selectedEntity=new OpenSpotSaavnApi.Entity(saved.getInt("favoriteReturnCollectionType",1),saved.getString("favoriteReturnCollectionId"),saved.getString("favoriteReturnCollectionName",""),"",saved.getString("favoriteReturnCollectionImage",""));setLoadingMusic(true);showFavorites();}else if(saved.containsKey("collectionId"))openCollection(new OpenSpotSaavnApi.Entity(saved.getInt("collectionType",1),saved.getString("collectionId"),saved.getString("collectionName",""),"",saved.getString("collectionImage","")),false);else if(!query.getText().toString().trim().isEmpty())search(false);}refreshPlayer();if(saved==null&&getIntent().hasExtra("albumSong")){String uri=getIntent().getStringExtra("albumSong");if(SaavnMusic.is(uri)){SaavnSong albumSong=SaavnMusic.peek(SaavnMusic.id(uri));if(albumSong!=null)openAlbum(albumSong);}}
-  if (saved == null && getIntent().hasExtra("artistSong")) openPlayingArtist(getIntent().getStringExtra("artistSong"));
+  mainActivity=videoHost.get();if(mainActivity!=null&&mainActivity.isDestroyed())mainActivity=null;playbackBar=new RadioBar(this,()->{},mainActivity==null?null:mainActivity.barVideoActions(this::openVideoPlayer));PlaybackDock.placeBelowContent(root,playbackBar);if(saved==null&&!getIntent().hasExtra("artistSong")&&!getIntent().hasExtra("albumSong")&&(getIntent().hasExtra("startupFavorites")?getIntent().getBooleanExtra("startupFavorites",false):Boolean.TRUE.equals(library.pageFavorites.get("Musik"))))showFavorites();if(saved!=null){searchBox.setTextSilently(saved.getString("query",""));if(saved.getBoolean("favorites")){if(saved.containsKey("favoriteReturnCollectionId"))selectedEntity=new OpenSpotSaavnApi.Entity(saved.getInt("favoriteReturnCollectionType",1),saved.getString("favoriteReturnCollectionId"),saved.getString("favoriteReturnCollectionName",""),"",saved.getString("favoriteReturnCollectionImage",""));setLoadingMusic(true);showFavorites();}else if(saved.containsKey("collectionId"))openCollection(new OpenSpotSaavnApi.Entity(saved.getInt("collectionType",1),saved.getString("collectionId"),saved.getString("collectionName",""),"",saved.getString("collectionImage","")),false);else if(!query.getText().toString().trim().isEmpty())search(false);}refreshPlayer();
+  if(saved==null&&getIntent().hasExtra("albumSong"))openPlayingAlbum(getIntent().getStringExtra("albumSong"));
+  else if (saved == null && getIntent().hasExtra("artistSong")) openPlayingArtist(getIntent().getStringExtra("artistSong"));
   else if (saved == null && !favorites && selectedEntity == null) focusSearch();
  }
  private void focusSearch() {
@@ -305,7 +306,32 @@ public final class MusicActivity extends VideoBrowseActivity {
   }
   if(match!=null)openCollection(match,false);
  }
- private void openAlbum(SaavnSong song){if(!song.albumId.isEmpty()){openCollection(new OpenSpotSaavnApi.Entity(OpenSpotSaavnApi.ALBUM,song.albumId,song.album,"",song.image),false);return;}if(!OpenSpotSaavnApi.owns(song.id))return;int request=++generation;worker.execute(()->{try{SaavnSong fresh=SaavnMusic.resolve(this,song.id,true);handler.post(()->{if(closed||request!=generation)return;if(!fresh.albumId.isEmpty())openAlbum(fresh);});}catch(Exception ignored){}});}
+ private void openPlayingAlbum(String uri){
+  if(!SaavnMusic.is(uri))return;
+  String id=SaavnMusic.id(uri);
+  SaavnSong song=SaavnMusic.peek(id);
+  if(song!=null)openAlbum(song);
+  else resolveAlbum(id);
+ }
+ private void openAlbum(SaavnSong song){
+  if(song.albumId.isEmpty()){resolveAlbum(song.id);return;}
+  openCollection(new OpenSpotSaavnApi.Entity(OpenSpotSaavnApi.ALBUM,song.albumId,song.album,"",song.image),false);
+ }
+ private void resolveAlbum(String id){
+  int request=++generation;
+  setLoadingMusic(true);
+  worker.execute(()->{
+   SaavnSong result=null;
+   try{result=SaavnMusic.resolve(this,id,true);}catch(java.io.IOException unavailable){}
+   SaavnSong song=result;
+   handler.post(()->{
+    if(closed||request!=generation)return;
+    setLoadingMusic(false);
+    if(song!=null&&!song.albumId.isEmpty())openAlbum(song);
+    else android.widget.Toast.makeText(this,UiText.text("Albummet kunne ikke findes"),android.widget.Toast.LENGTH_SHORT).show();
+   });
+  });
+ }
  private void playSourceFile(LocalMedia file){
   PlaybackKeyboard.hide(this);
   startPlayback(file,favorites?visibleFavoriteQueue():fileMatches);

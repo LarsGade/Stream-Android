@@ -301,9 +301,10 @@ public final class MainActivity extends AppCompatActivity {
    @Override public boolean audioOnly(){return videoAudioOnly;}
    @Override public void toggleVideoPicture(){confirmVideoPictureSwitch();}
    @Override public void openPlayingList(){MainActivity.this.openPlayingList();}
-   @Override public boolean openPodcastList(String expectedKey){
-    String key=expectedKey==null?PlaybackListOrigin.activeKey(MainActivity.this):expectedKey;
-    return PlaybackListOrigin.openPodcast(MainActivity.this,key);
+   @Override public boolean openCoverList(String expectedKey){
+    if(fullscreenParkedVideo!=null)return PlaybackListOrigin.openParked(MainActivity.this,fullscreenParkedVideo);
+    if(expectedKey!=null)return PlaybackListOrigin.open(MainActivity.this,expectedKey);
+    return MainActivity.this.openPlayingList();
    }
    public FavoriteLists.Item downloadItem(){FavoriteLists.Item item=MediaDownloads.current(MainActivity.this);return item!=null?item:selected!=null&&selected.kind!=Playlist.Kind.TV?FavoriteLists.of(new Library.Entry("",selected)):null;}
    public boolean recordingAvailable(){return selected!=null&&selected.kind==Playlist.Kind.TV&&!selected.url.startsWith("content:");}
@@ -971,6 +972,8 @@ public final class MainActivity extends AppCompatActivity {
  }
  void showPlaybackList(PlaybackListOrigin.MainList origin){
   if(recordingBlocked())return;
+  closeFullscreenAudio();
+  exitFullscreen();
   openDestination(origin.page(),origin.favorites());
   if(!origin.page().equals(destination))return;
   if(origin.tvList()>0&&favoriteHubMode)favoriteHub.showTvList(origin.tvList());

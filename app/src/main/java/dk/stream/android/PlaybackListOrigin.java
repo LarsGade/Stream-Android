@@ -27,12 +27,13 @@ final class PlaybackListOrigin {
  }
  static Location location(String key){return locations.get(key);}
 
- static boolean openPodcast(Context context,String key){
-  if(key==null||key.isEmpty())return false;
-  Location origin=location(key);
-  boolean podcast=origin instanceof PodcastList
-   ||origin instanceof MainList page&&"Podcast".equals(page.page())||OnlinePodcast.episode(key);
-  return podcast&&open(context,key);
+ static boolean openParked(Context context,ParkedPlayback saved){
+  if(saved.radio!=null){
+   String key=saved.radio.url;
+   if(location(key)==null)remember(key,new MainList("Radio",true,"",List.of(),List.of(),null,-1,0));
+   return open(context,key);
+  }
+  return open(context,saved.file!=null?saved.file.uri:saved.video.url);
  }
 
  static String activeKey(Context context){
