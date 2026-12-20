@@ -49,7 +49,7 @@ public class BluetoothPlaybackTest {
   }finally{AndroidAutoConnection.updateProjection(0);BluetoothPlayback.unregister(player);player.release();}
  }
 
- @Test public void projectionDisconnectCancelsPendingRouteResumeAndPausesEvenWithTheSessionOpen(){
+ @Test public void carOutputLossCancelsResumeEvenBeforeProjectionDisconnect(){
   Context context=RuntimeEnvironment.getApplication();
   ExoPlayer player=new ExoPlayer.Builder(context).build();
   var looper=Shadows.shadowOf(Looper.getMainLooper());
@@ -62,7 +62,8 @@ public class BluetoothPlaybackTest {
    AndroidAutoConnection.updateProjection(2);
    assertTrue(player.getPlayWhenReady());
    interrupt(player,androidx.media3.common.Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY);
-   assertTrue(BluetoothPlayback.waitingForOutput(player));
+   assertFalse(player.getPlayWhenReady());
+   assertFalse(BluetoothPlayback.waitingForOutput(player));
    AndroidAutoConnection.updateProjection(0);
    looper.idleFor(Duration.ofSeconds(1));
    assertFalse(player.getPlayWhenReady());

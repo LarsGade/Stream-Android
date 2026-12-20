@@ -35,10 +35,6 @@ final class PlaybackTracker implements Player.Listener {
   lastDuration=duration;
   PlaybackHistory.record(context,key,player.getCurrentPosition(),duration,ended,force||!playing);
  }
- static void beforeCarPause(ExoPlayer player){
-  PlaybackTracker tracker=trackers.get(player);
-  if(tracker!=null&&player.getPlayWhenReady())tracker.capture(true);
- }
  @Override public void onEvents(Player source,Player.Events events){capture(!source.getPlayWhenReady()||source.getPlaybackState()==Player.STATE_ENDED);}
  @Override public void onPositionDiscontinuity(Player.PositionInfo old,Player.PositionInfo next,int reason){if(SystemClock.elapsedRealtime()<ignoreOldUntil)return;
   if(reason==Player.DISCONTINUITY_REASON_SEEK&&Objects.equals(key(old.mediaItem),key(next.mediaItem))){

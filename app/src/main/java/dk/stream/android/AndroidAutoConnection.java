@@ -20,6 +20,9 @@ final class AndroidAutoConnection {
  private static Context application;
  private static int clients,generation;
  private static boolean projected,streamDetached;
+ private static final Runnable verifyConnection=AndroidAutoConnection::readState;
+ private static boolean reading,readAgain;
+ private static final ProjectionMonitor monitor=new ProjectionMonitor();
  private static final BroadcastReceiver receiver=new BroadcastReceiver(){
   @Override public void onReceive(Context context,Intent intent){readState();}
  };
@@ -34,25 +37,48 @@ final class AndroidAutoConnection {
  static void detach(){
   if(clients==0||--clients>0)return;
   generation++;
+  main.removeCallbacks(verifyConnection);
+  reading=readAgain=false;
+  monitor.reset();
   application.unregisterReceiver(receiver);
   application=null;
   projected=false;
   streamDetached=false;
  }
 
+ // Some head units keep the media session open after projection ends.
+ static void playbackChanged(){
+  main.removeCallbacks(verifyConnection);
+  if(application!=null&&projected&&!reading&&BluetoothPlayback.hasPlaybackRequest())
+   main.postDelayed(verifyConnection,500);
+ }
+
  private static void readState(){
   Context context=application;
   if(context==null)return;
+  main.removeCallbacks(verifyConnection);
+  if(reading){readAgain=true;return;}
+  reading=true;
   int request=generation;
   worker.execute(()->{
-   try(var cursor=context.getContentResolver().query(Uri.parse("content://"+AUTHORITY),new String[]{STATE},null,null,null)){
-    if(cursor==null||!cursor.moveToFirst())return;
-    int column=cursor.getColumnIndex(STATE);
-    if(column<0||cursor.isNull(column))return;
-    int state=cursor.getInt(column);
-    main.post(()->{if(request==generation)updateProjection(state);});
-   }catch(RuntimeException unavailable){/* MediaSession disconnect remains available. */}
+   int state=queryState(context);
+   main.post(()->{
+    if(request!=generation)return;
+    reading=false;
+    if(monitor.disconnected(state))updateProjection(0);
+    else if(state==2)updateProjection(2);
+    if(readAgain){readAgain=false;readState();}
+    else playbackChanged();
+   });
   });
+ }
+
+ private static int queryState(Context context){
+  try(var cursor=context.getContentResolver().query(Uri.parse("content://"+AUTHORITY),new String[]{STATE},null,null,null)){
+   if(cursor==null||!cursor.moveToFirst())return -1;
+   int column=cursor.getColumnIndex(STATE);
+   return column<0||cursor.isNull(column)?-1:cursor.getInt(column);
+  }catch(RuntimeException unavailable){return -1;}
  }
 
  static boolean projected(){return projected;}
@@ -89,8 +115,9 @@ final class AndroidAutoConnection {
   }else if(state!=2&&projected){
    projected=false;
    streamDetached=false;
-   RadioPlaybackService.projectionChanged();
+   main.removeCallbacks(verifyConnection);
    BluetoothPlayback.pauseForCarDisconnect();
+   RadioPlaybackService.projectionChanged();
    RadioPlaybackService.carOutputChanged();
   }
  }

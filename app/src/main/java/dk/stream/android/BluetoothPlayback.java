@@ -129,6 +129,12 @@ final class BluetoothPlayback {
 
  static boolean waitingForOutput(Player player){return player!=null&&state.pending()==player;}
 
+ static boolean hasPlaybackRequest(){
+  for(ExoPlayer player:players.keySet())
+   if(player.getPlayWhenReady()&&player.getPlaybackState()!=Player.STATE_ENDED)return true;
+  return false;
+ }
+
  static boolean hasActivePlayback(){
   ExoPlayer owner=state.owner();
   return state.eligible()&&owner.getMediaItemCount()>0
@@ -146,7 +152,7 @@ final class BluetoothPlayback {
   Registration entry=new Registration(player,resume);
   players.put(player,entry);
   player.addListener(entry);
-  if(player.getPlayWhenReady())state.started(player);
+  if(player.getPlayWhenReady()){state.started(player);AndroidAutoConnection.playbackChanged();}
  }
 
  static void unregister(ExoPlayer player){
@@ -165,10 +171,7 @@ final class BluetoothPlayback {
   carDisconnectedAt=SystemClock.elapsedRealtime();
   clear();
   for(ExoPlayer player:new java.util.ArrayList<>(players.keySet())){
-   if(player.getPlayWhenReady()){
-    PlaybackTracker.beforeCarPause(player);
-    player.pause();
-   }
+   if(player.getPlayWhenReady())player.pause();
   }
  }
 
@@ -206,10 +209,15 @@ final class BluetoothPlayback {
     focusLostAt=-1;
     lostExternalOutput=false;
     state.started(player);
+    AndroidAutoConnection.playbackChanged();
     return;
    }
    if(player!=state.owner()||!state.eligible())return;
    if(reason==Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY){
+    if(AndroidAutoConnection.projected()){
+     pauseForCarDisconnect();
+     return;
+    }
     lostExternalOutput=true;
     state.interrupted(player);
     scheduleResume();
@@ -227,6 +235,7 @@ final class BluetoothPlayback {
   }
 
   @Override public void onPlaybackStateChanged(int value){
+   if(value==Player.STATE_READY&&player.getPlayWhenReady())AndroidAutoConnection.playbackChanged();
    if(value==Player.STATE_IDLE||value==Player.STATE_ENDED){
     if(state.owner()==player)clear();
     else state.stopped(player);
