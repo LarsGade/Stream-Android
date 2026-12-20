@@ -64,6 +64,20 @@ final class AndroidAutoConnection {
   return projected&&SystemClock.elapsedRealtime()-projectedSince>=milliseconds;
  }
 
+ static long startupRemaining(){
+  return CarStartup.remaining(SystemClock.elapsedRealtime(),RadioPlaybackService.carControllerSince(),projectedSince);
+ }
+
+ static boolean blockStart(androidx.media3.session.MediaSession session,androidx.media3.session.MediaSession.ControllerInfo controller){
+  if(controller==null)return false;
+  String name=controller.getPackageName();
+  boolean companion=session.isAutoCompanionController(controller)||"com.google.android.projection.gearhead".equals(name);
+  if(companion)return streamDetached||!stableProjection(CarStartup.SETTLE_MS)||startupRemaining()>0||BluetoothPlayback.routesToPhone();
+  if(session.isAutomotiveController(controller))return streamDetached||startupRemaining()>0;
+  return ("com.android.bluetooth".equals(name)
+    ||"android.media.session.MediaController".equals(name))&&(startupRemaining()>0||BluetoothPlayback.recentlyDisconnected());
+ }
+
  static boolean available(){return projected||RadioPlaybackService.hasCarController();}
  static boolean streamDetached(){return streamDetached;}
 

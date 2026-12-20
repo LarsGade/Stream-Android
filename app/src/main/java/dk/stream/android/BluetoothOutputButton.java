@@ -86,7 +86,7 @@ final class BluetoothOutputButton extends androidx.appcompat.widget.AppCompatIma
   getContext().getSharedPreferences("audio_output",0).edit()
       .putInt("device",device.getId()).putInt("type",device.getType())
       .putString("name",device.getProductName().toString()).apply();
-  BluetoothPlayback.outputChanged();
+  BluetoothPlayback.selectedOutput();
   for(ExoPlayer player:new ArrayList<>(players.keySet())){
    try{player.setPreferredAudioDevice(device);}catch(IllegalStateException released){}
   }

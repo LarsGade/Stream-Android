@@ -26,17 +26,63 @@ final class BluetoothPlayback {
  private static Context application;
  private static Set<String> outputs;
  private static long routeChangedAt=-1;
+ private static long carDisconnectedAt=-1;
+ private static boolean lostExternalOutput;
+
+ private static boolean phoneDevice(AudioDeviceInfo device){
+  int type=device.getType();
+  return type==AudioDeviceInfo.TYPE_BUILTIN_SPEAKER||type==AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+   ||type==AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE;
+ }
+
+ static boolean routesToPhone(){
+  if(manager==null)return false;
+  try{
+   AudioDeviceInfo preferred=BluetoothOutputButton.preferred(application);
+   if(preferred!=null)return phoneDevice(preferred);
+   if(android.os.Build.VERSION.SDK_INT>=33){
+    var attributes=new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).build();
+    var routes=manager.getAudioDevicesForAttributes(attributes);
+    if(!routes.isEmpty())return routes.stream().anyMatch(BluetoothPlayback::phoneDevice);
+   }
+   for(AudioDeviceInfo device:manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)){
+    if(!phoneDevice(device)&&device.getType()!=AudioDeviceInfo.TYPE_BUILTIN_MIC
+      &&device.getType()!=AudioDeviceInfo.TYPE_TELEPHONY&&device.getType()!=AudioDeviceInfo.TYPE_BLUETOOTH_SCO)return false;
+   }
+   return true;
+  }catch(RuntimeException unavailable){return true;}
+ }
+
+ static boolean recentlyDisconnected(){return recent(carDisconnectedAt);}
+
+ static void selectedOutput(){
+  lostExternalOutput=false;
+  outputChanged();
+ }
  private static long focusLostAt=-1;
 
- private static final Runnable reconnect=()->{
+ private static final Runnable reconnect=BluetoothPlayback::resumeAfterRouteChange;
+ private static void resumeAfterRouteChange(){
+  long remaining=AndroidAutoConnection.startupRemaining();
+  if(remaining>0){
+   handler.postDelayed(reconnect,remaining);
+   return;
+  }
+  if(recentlyDisconnected()||((lostExternalOutput||AndroidAutoConnection.available())&&routesToPhone())){
+   clear();
+   return;
+  }
   ExoPlayer player=state.take();
   routeChangedAt=-1;
   focusLostAt=-1;
   if(player!=null&&!outputOwnedElsewhere())resume(player);
- };
+ }
 
  private static final AudioDeviceCallback devices=new AudioDeviceCallback(){
-  @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] removed){refreshOutputs();}
+  @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] removed){
+   for(AudioDeviceInfo device:removed)if(device.isSink()&&!phoneDevice(device))lostExternalOutput=true;
+   refreshOutputs();
+  }
   @Override public void onAudioDevicesAdded(AudioDeviceInfo[] added){refreshOutputs();}
  };
 
@@ -51,6 +97,10 @@ final class BluetoothPlayback {
   Set<String> available=outputKeys();
   if(available.equals(outputs))return;
   outputs=available;
+  if(lostExternalOutput&&AndroidAutoConnection.available()&&routesToPhone()){
+   pauseForCarDisconnect();
+   return;
+  }
   outputChanged();
  }
 
@@ -109,6 +159,7 @@ final class BluetoothPlayback {
  }
 
  static void pauseForCarDisconnect(){
+  carDisconnectedAt=SystemClock.elapsedRealtime();
   clear();
   for(ExoPlayer player:new java.util.ArrayList<>(players.keySet())){
    if(player.getPlayWhenReady())player.pause();
@@ -116,6 +167,7 @@ final class BluetoothPlayback {
  }
 
  static void clear(){
+  lostExternalOutput=false;
   state.clear();
   routeChangedAt=-1;
   focusLostAt=-1;
@@ -146,11 +198,13 @@ final class BluetoothPlayback {
   @Override public void onPlayWhenReadyChanged(boolean ready,int reason){
    if(ready){
     focusLostAt=-1;
+    lostExternalOutput=false;
     state.started(player);
     return;
    }
    if(player!=state.owner()||!state.eligible())return;
    if(reason==Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY){
+    lostExternalOutput=true;
     state.interrupted(player);
     scheduleResume();
    }else if(reason==Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS){

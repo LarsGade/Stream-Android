@@ -31,6 +31,11 @@ final class SystemPlaybackControls {
    @Override public MediaSession.ConnectionResult onConnect(MediaSession session,MediaSession.ControllerInfo controller){
     return connection(session,controller,sessionCommands(live!=null),showPrevious.getAsBoolean());
    }
+   @Override public int onPlayerCommandRequest(MediaSession session,MediaSession.ControllerInfo controller,int command){
+    if(command==Player.COMMAND_PLAY_PAUSE&&!session.getPlayer().getPlayWhenReady()
+      &&AndroidAutoConnection.blockStart(session,controller))return androidx.media3.session.SessionError.ERROR_INVALID_STATE;
+    return SessionResult.RESULT_SUCCESS;
+   }
    @Override public ListenableFuture<SessionResult> onCustomCommand(MediaSession session,MediaSession.ControllerInfo controller,SessionCommand command,Bundle extras){
     String action=command.customAction;
     if(STOP.equals(action))stop.run();

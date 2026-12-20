@@ -16,8 +16,7 @@ import java.util.*;
 /** All disk and Radio Browser work happens outside the media session's main thread. */
 @androidx.media3.common.util.UnstableApi
 public final class CarRadioCallback implements MediaLibrarySession.Callback {
- private static final long CONNECTION_SETTLE_MS=3000;
- private static final long AUTOPLAY_TIMEOUT_MS=12000;
+ private static final long AUTOPLAY_TIMEOUT_MS=20000;
  private final Handler main=new Handler(Looper.getMainLooper());
  private long firstCarConnectionAt;
  private int connectionGeneration;
@@ -29,6 +28,7 @@ public final class CarRadioCallback implements MediaLibrarySession.Callback {
   this.phonePlaybackChanged=phonePlaybackChanged;
   this.useOwnPlayer=useOwnPlayer;
  }
+ long controllerSince(){return hasCarController()?firstCarConnectionAt:-1;}
  boolean hasCarController(){return !carConnections.isEmpty();}
  private final Set<MediaSession.ControllerInfo> carConnections=new HashSet<>();
  private final CarRadioCatalog catalog;private final Runnable liveAction,previousAction,nextAction,fileStopAction;
@@ -107,9 +107,9 @@ public final class CarRadioCallback implements MediaLibrarySession.Callback {
   if(!carController(session,controller))return;
   boolean first=carConnections.isEmpty();
   carConnections.add(controller);
+  if(first)firstCarConnectionAt=SystemClock.elapsedRealtime();
   phonePlaybackChanged.run();
   if(!first)return;
-  firstCarConnectionAt=SystemClock.elapsedRealtime();
   int connection=++connectionGeneration;
   if(AndroidAutoConnection.streamDetached())return;
   BluetoothPlayback.outputChanged();
@@ -124,7 +124,7 @@ public final class CarRadioCallback implements MediaLibrarySession.Callback {
   });
   Futures.addCallback(resume,new FutureCallback<MediaSession.MediaItemsWithStartPosition>(){
    public void onSuccess(MediaSession.MediaItemsWithStartPosition value){
-    if(value!=null)main.postDelayed(()->resumeAfterProjection(session,initial,value,connection),CONNECTION_SETTLE_MS);
+    if(value!=null)main.postDelayed(()->resumeAfterProjection(session,initial,value,connection),CarStartup.SETTLE_MS);
    }
    public void onFailure(Throwable failure){}
   },androidx.core.content.ContextCompat.getMainExecutor(catalog.context()));
@@ -135,7 +135,7 @@ public final class CarRadioCallback implements MediaLibrarySession.Callback {
     ||session.getPlayer().getCurrentMediaItem()!=initial||carConnections.isEmpty()||BluetoothPlayback.hasActivePlayback()
     ||ExternalOutputState.pending()||CastPlayback.connected(catalog.context())||session.getPlayer().getPlayWhenReady()
     ||LocalAudioService.player()!=null&&LocalAudioService.player().getPlayWhenReady())return;
-  if(!AndroidAutoConnection.stableProjection(CONNECTION_SETTLE_MS)){
+  if(!AndroidAutoConnection.stableProjection(CarStartup.SETTLE_MS)||BluetoothPlayback.routesToPhone()){
    if(SystemClock.elapsedRealtime()-firstCarConnectionAt<AUTOPLAY_TIMEOUT_MS)
     main.postDelayed(()->resumeAfterProjection(session,initial,selection,connection),500);
    return;
@@ -160,8 +160,7 @@ public final class CarRadioCallback implements MediaLibrarySession.Callback {
   if(AndroidAutoConnection.streamDetached()&&carController(session,controller))return SessionError.ERROR_INVALID_STATE;
   if(command==Player.COMMAND_PLAY_PAUSE){
    if(ExternalOutputState.pending())return SessionError.ERROR_INVALID_STATE;
-   if(carConnections.contains(controller)&&!session.getPlayer().getPlayWhenReady()
-     &&SystemClock.elapsedRealtime()-firstCarConnectionAt<CONNECTION_SETTLE_MS)
+   if(!session.getPlayer().getPlayWhenReady()&&AndroidAutoConnection.blockStart(session,controller))
     return SessionError.ERROR_INVALID_STATE;
   }
   if(command==Player.COMMAND_CHANGE_MEDIA_ITEMS&&playingPhoneAudio(session))return SessionError.ERROR_NOT_SUPPORTED;
@@ -188,7 +187,19 @@ public final class CarRadioCallback implements MediaLibrarySession.Callback {
   }
   return new MediaSession.MediaItemsWithStartPosition(queue,start,position);
  }
- @Override public ListenableFuture<MediaSession.MediaItemsWithStartPosition> onPlaybackResumption(MediaSession session,MediaSession.ControllerInfo controller){if(ExternalOutputState.pending())return Futures.immediateFailedFuture(new IllegalStateException("Ekstern overdragelse i gang."));PlaybackTracker.flushAll();CastHistory.capture(true);return worker.submit(this::lastSelection);}
+ @Override public ListenableFuture<MediaSession.MediaItemsWithStartPosition> onPlaybackResumption(MediaSession session,MediaSession.ControllerInfo controller){
+  if(ExternalOutputState.pending()||AndroidAutoConnection.blockStart(session,controller))
+   return Futures.immediateFailedFuture(new IllegalStateException("Afventer lydforbindelse."));
+  PlaybackTracker.flushAll();
+  CastHistory.capture(true);
+  if(controller==null)return worker.submit(this::lastSelection);
+  int connection=connectionGeneration;
+  return Futures.transform(worker.submit(this::lastSelection),selection->{
+   if(closed||connection!=connectionGeneration||AndroidAutoConnection.blockStart(session,controller))
+    throw new IllegalStateException("Lydforbindelsen blev ændret.");
+   return selection;
+  },androidx.core.content.ContextCompat.getMainExecutor(catalog.context()));
+ }
  @Override public ListenableFuture<SessionResult> onCustomCommand(MediaSession session,MediaSession.ControllerInfo controller,SessionCommand command,Bundle args){
   if(session.isMediaNotificationController(controller)&&SystemPlaybackControls.handleTrackCommand(session.getPlayer(),command.customAction))
    return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_SUCCESS));

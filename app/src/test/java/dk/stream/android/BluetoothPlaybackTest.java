@@ -112,6 +112,27 @@ public class BluetoothPlaybackTest {
   }
  }
 
+ @Test public void losingTheCarOutputDoesNotResumeOnThePhoneSpeaker(){
+  Context context=RuntimeEnvironment.getApplication();
+  var audio=Shadows.shadowOf(context.getSystemService(AudioManager.class));
+  audio.setOutputDevices(List.of(namedDevice(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,"Telefon")));
+  ExoPlayer player=new ExoPlayer.Builder(context).build();
+  try{
+   BluetoothPlayback.register(context,player,player::play);
+   player.setMediaItem(MediaItem.fromUri("file:///playing.mp3"));
+   player.play();
+   interrupt(player,androidx.media3.common.Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY);
+   Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10));
+   assertFalse(player.getPlayWhenReady());
+   assertFalse(BluetoothPlayback.waitingForOutput(player));
+   player.play();
+   assertTrue(player.getPlayWhenReady());
+  }finally{
+   BluetoothPlayback.unregister(player);
+   player.release();
+  }
+ }
+
  @Test public void selectingSpeakerKeepsPendingResumeButManualPauseCancelsIt(){
   Context context=RuntimeEnvironment.getApplication();
   var audio=Shadows.shadowOf(context.getSystemService(AudioManager.class));
@@ -126,7 +147,7 @@ public class BluetoothPlaybackTest {
    player.play();
    interrupt(player,androidx.media3.common.Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY);
    assertTrue(BluetoothPlayback.waitingForOutput(player));
-   BluetoothPlayback.outputChanged();
+   BluetoothPlayback.selectedOutput();
    looper.idleFor(Duration.ofSeconds(1));
    assertTrue(player.getPlayWhenReady());
 
