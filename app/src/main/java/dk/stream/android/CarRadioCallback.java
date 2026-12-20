@@ -158,14 +158,16 @@ public final class CarRadioCallback implements MediaLibrarySession.Callback {
   var selection=plan.replacement();
   if(selection!=null){
    if(playingPhoneAudio(session))useOwnPlayer.run();
-   session.getPlayer().setMediaItems(selection.mediaItems,selection.startIndex,selection.startPositionMs);
+   LocalMedia selected=CarAudioCatalog.file(selection.mediaItems.get(selection.startIndex));
+   long position=selected==null?selection.startPositionMs:PlaybackHistory.carMark(catalog.context(),selected).resume();
+   session.getPlayer().setMediaItems(selection.mediaItems,selection.startIndex,position);
   }
   Player player=session.getPlayer();
   if(selection==null&&initial!=null&&initial.startsWith("file:")){
    LocalMedia file=playingPhoneAudio(session)?LocalAudioService.current():CarAudioCatalog.file(player.getCurrentMediaItem());
-   if(file!=null&&!file.historyDisabled&&!PlaybackHistory.music(file)){
-    PlaybackMark saved=PlaybackHistory.get(catalog.context(),file.uri);
-    if(saved.duration>0&&saved.resume()!=player.getCurrentPosition())player.seekTo(saved.resume());
+   if(file!=null&&!file.historyDisabled){
+    PlaybackMark saved=PlaybackHistory.carMark(catalog.context(),file);
+    if(saved.hasPosition&&saved.resume()!=player.getCurrentPosition())player.seekTo(saved.resume());
    }
   }
   if(player.getPlaybackState()==Player.STATE_ENDED)player.seekToDefaultPosition();
@@ -207,7 +209,7 @@ public final class CarRadioCallback implements MediaLibrarySession.Callback {
    queue=catalog.resumeAudioQueue(selected.file);
    String uri=selected.file.uri;
    while(!CarAudioCatalog.file(queue.get(start)).uri.equals(uri))start++;
-   position=PlaybackHistory.resume(context,selected.file);
+   position=PlaybackHistory.carMark(context,selected.file).resume();
   }else{
    MediaItem station=catalog.resumeRadio(selected.radio);
    queue=catalog.radioQueue(station);
@@ -300,8 +302,7 @@ public final class CarRadioCallback implements MediaLibrarySession.Callback {
    long resume=position;
    if(start<resolved.size()){
     LocalMedia file=CarAudioCatalog.file(resolved.get(start));
-    if(PlaybackHistory.music(file))resume=0;
-    else if(file!=null&&(resume==C.TIME_UNSET||resume==0))resume=PlaybackHistory.resume(catalog.context(),file);
+    if(file!=null&&(resume==C.TIME_UNSET||resume==0))resume=PlaybackHistory.carMark(catalog.context(),file).resume();
    }
    return new MediaSession.MediaItemsWithStartPosition(resolved,start,resume);
   },MoreExecutors.directExecutor());

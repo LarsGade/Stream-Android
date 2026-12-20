@@ -161,13 +161,15 @@ public class CarRadioTest {
   assertEquals(95,playback.mediaItems.size());
  }
 
- @Test public void androidAutoStartsMusicAtZeroEvenWithAnOldPosition()throws Exception{
+ @Test public void androidAutoUsesLastMusicCheckpointAndHonorsExplicitSeek()throws Exception{
   var file=new LocalMedia("content://test/song-with-car-history","Song.mp3","audio/mpeg",false);
   CarAudioCatalog.register(context,file);
   PlaybackHistory.record(context,file.uri,25_000,100_000,false,true);
   MediaItem item=CarAudioCatalog.item(context,file,true);
   assertEquals(0,callback.onSetMediaItems(null,null,List.of(item),0,0).get(5,TimeUnit.SECONDS).startPositionMs);
-  assertEquals(0,callback.onSetMediaItems(null,null,List.of(item),0,25_000).get(5,TimeUnit.SECONDS).startPositionMs);
+  PlaybackHistory.checkpoint(context,"music:"+file.uri,12_345);
+  assertEquals(12_345,callback.onSetMediaItems(null,null,List.of(item),0,0).get(5,TimeUnit.SECONDS).startPositionMs);
+  assertEquals(25_000,callback.onSetMediaItems(null,null,List.of(item),0,25_000).get(5,TimeUnit.SECONDS).startPositionMs);
  }
 
  @Test public void musicListsShowTracksWithoutArtistOrAlbumShortcuts()throws Exception{

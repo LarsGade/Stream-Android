@@ -11,4 +11,35 @@ public class PlaybackJournalTest {
  @Test public void invalidOrUnknownDurationDoesNotEraseSavedProgress(){Store store=new Store();PlaybackJournal journal=new PlaybackJournal(store);journal.record("one",12000,100000,false,true,0);journal.record("one",0,-1,false,true,1000);assertEquals(12000,journal.get("one").resume());}
  @Test public void storedKeysDoNotExposePrivateFileUrls(){Store store=new Store();PlaybackJournal journal=new PlaybackJournal(store);journal.record("https://example.com/private/password.mp4",10,100,false,true,0);assertEquals(64,store.values.keySet().iterator().next().length());assertFalse(store.values.keySet().iterator().next().contains("password"));}
  @Test public void exportFlushIncludesLatestThrottledPosition(){Store store=new Store();PlaybackJournal journal=new PlaybackJournal(store);journal.record("one",1000,100000,false,false,0);journal.record("one",2400,100000,false,false,1000);assertEquals(1000,new PlaybackJournal(store).get("one").resume());journal.flush();assertEquals(2400,new PlaybackJournal(store).get("one").resume());}
+
+ @Test public void switchingAfterRewindKeepsLastChosenPositionForEachItem(){
+  Store store=new Store();
+  PlaybackJournal journal=new PlaybackJournal(store);
+  journal.record("a",90000,120000,false,true,0);
+  journal.checkpoint("a",12345);
+  journal.checkpoint("b",45678);
+  PlaybackJournal reopened=new PlaybackJournal(store);
+  assertEquals(12345,reopened.get("a").resume());
+  assertEquals(45678,reopened.get("b").resume());
+  assertEquals(0,reopened.get("b").progress());
+ }
+ @Test public void explicitSeekToZeroIsDifferentFromMissingHistory(){
+  Store store=new Store();
+  PlaybackJournal journal=new PlaybackJournal(store);
+  journal.checkpoint("episode",90000);
+  journal.checkpoint("episode",0);
+  PlaybackJournal reopened=new PlaybackJournal(store);
+  assertTrue(reopened.get("episode").hasPosition);
+  assertEquals(0,reopened.get("episode").resume());
+  assertFalse(reopened.get("unknown").hasPosition);
+ }
+ @Test public void knownDurationReplacesAPendingCheckpoint(){
+  Store store=new Store();
+  PlaybackJournal journal=new PlaybackJournal(store);
+  journal.checkpoint("a",45000);
+  journal.record("a",46000,100000,false,false,200);
+  PlaybackMark saved=new PlaybackJournal(store).get("a");
+  assertEquals(46000,saved.resume());
+  assertEquals(460,saved.progress());
+ }
 }
