@@ -106,42 +106,64 @@ public final class CarRadioCallback implements MediaLibrarySession.Callback {
   if(!carController(session,controller))return;
   boolean first=carConnections.isEmpty();
   carConnections.add(controller);
-  if(first)firstCarConnectionAt=SystemClock.elapsedRealtime();
   phonePlaybackChanged.run();
-  if(!first)return;
+  if(first)projectionChanged(session);
+ }
+
+ private record ResumePlan(MediaSession.MediaItemsWithStartPosition replacement){}
+ private String currentKey(MediaSession session){
+  MediaItem item=session.getPlayer().getCurrentMediaItem();
+  if(item==null)return null;
+  if(playingPhoneAudio(session))return "file:"+item.mediaId;
+  if(CarTvCatalog.item(item))return "tv:"+item.mediaId;
+  LocalMedia file=CarAudioCatalog.file(item);
+  if(file!=null)return "file:"+file.uri;
+  return item.mediaId.startsWith(CarRadioCatalog.PREFIX)?item.mediaId:"radio:"+item.mediaId;
+ }
+
+ // The projection can reconnect without Media3 creating a new controller.
+ void projectionChanged(MediaSession session){
   int connection=++connectionGeneration;
-  if(AndroidAutoConnection.streamDetached())return;
+  main.removeCallbacksAndMessages(null);
+  if(closed||!CarStartup.shouldResume(AndroidAutoConnection.projected(),hasCarController(),
+    AndroidAutoConnection.streamDetached(),session.getPlayer().getPlayWhenReady()||BluetoothPlayback.hasActivePlayback()))return;
+  firstCarConnectionAt=SystemClock.elapsedRealtime();
   BluetoothPlayback.outputChanged();
-  if(playingPhoneAudio(session)||session.getPlayer().getPlayWhenReady()||BluetoothPlayback.hasActivePlayback())return;
-  alignLastSelection(session,controller);
   PlaybackTracker.flushAll();
   CastHistory.capture(true);
-  MediaItem initial=session.getPlayer().getCurrentMediaItem();
-  ListenableFuture<MediaSession.MediaItemsWithStartPosition> resume=worker.submit(()->{
-   Library settings=new LibraryStore(catalog.context()).load();
-   return settings.androidAutoAutoPlay?lastSelection():null;
+  String initial=currentKey(session);
+  ListenableFuture<ResumePlan> resume=worker.submit(()->{
+   if(!new LibraryStore(catalog.context()).load().androidAutoAutoPlay)return null;
+   LastAudioSelection last=LastAudio.read(catalog.context());
+   if(last==null)return null;
+   return new ResumePlan(CarStartup.reuseQueue(initial,last.key())?null:lastSelection());
   });
-  Futures.addCallback(resume,new FutureCallback<MediaSession.MediaItemsWithStartPosition>(){
-   public void onSuccess(MediaSession.MediaItemsWithStartPosition value){
-    if(value!=null)resumeAfterProjection(session,initial,value,connection);
+  Futures.addCallback(resume,new FutureCallback<ResumePlan>(){
+   public void onSuccess(ResumePlan plan){
+    if(plan!=null)resumeAfterProjection(session,initial,plan,connection);
    }
    public void onFailure(Throwable failure){}
   },androidx.core.content.ContextCompat.getMainExecutor(catalog.context()));
  }
- private void resumeAfterProjection(MediaSession session,MediaItem initial,
-   MediaSession.MediaItemsWithStartPosition selection,int connection){
-  if(closed||connection!=connectionGeneration||AndroidAutoConnection.streamDetached()||playingPhoneAudio(session)
-    ||session.getPlayer().getCurrentMediaItem()!=initial||carConnections.isEmpty()||BluetoothPlayback.hasActivePlayback()
+ private void resumeAfterProjection(MediaSession session,String initial,ResumePlan plan,int connection){
+  if(closed||connection!=connectionGeneration||AndroidAutoConnection.streamDetached()
+    ||!Objects.equals(currentKey(session),initial)||carConnections.isEmpty()||BluetoothPlayback.hasActivePlayback()
     ||ExternalOutputState.pending()||CastPlayback.connected(catalog.context())||session.getPlayer().getPlayWhenReady()
     ||LocalAudioService.player()!=null&&LocalAudioService.player().getPlayWhenReady())return;
   if(!AndroidAutoConnection.readyForPlayback()){
    if(SystemClock.elapsedRealtime()-firstCarConnectionAt<AUTOPLAY_TIMEOUT_MS)
-    main.postDelayed(()->resumeAfterProjection(session,initial,selection,connection),100);
+    main.postDelayed(()->resumeAfterProjection(session,initial,plan,connection),100);
    return;
   }
-  session.getPlayer().setMediaItems(selection.mediaItems,selection.startIndex,selection.startPositionMs);
-  session.getPlayer().prepare();
-  session.getPlayer().play();
+  var selection=plan.replacement();
+  if(selection!=null){
+   if(playingPhoneAudio(session))useOwnPlayer.run();
+   session.getPlayer().setMediaItems(selection.mediaItems,selection.startIndex,selection.startPositionMs);
+  }
+  Player player=session.getPlayer();
+  if(player.getPlaybackState()==Player.STATE_ENDED)player.seekToDefaultPosition();
+  if(player.getPlaybackState()==Player.STATE_IDLE)player.prepare();
+  player.play();
  }
 
  @Override public void onDisconnected(MediaSession session,MediaSession.ControllerInfo controller){

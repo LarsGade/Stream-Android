@@ -85,9 +85,11 @@ final class AndroidAutoConnection {
   if(state==2&&!projected){
    projected=true;
    RadioPlaybackService.phonePlaybackChanged();
+   RadioPlaybackService.projectionChanged();
   }else if(state!=2&&projected){
    projected=false;
    streamDetached=false;
+   RadioPlaybackService.projectionChanged();
    BluetoothPlayback.pauseForCarDisconnect();
    RadioPlaybackService.carOutputChanged();
   }

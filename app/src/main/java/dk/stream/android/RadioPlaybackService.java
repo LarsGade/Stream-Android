@@ -35,6 +35,11 @@ public final class RadioPlaybackService extends MediaLibraryService {
  static boolean hasCarController(){
   return active!=null&&active.carCallback!=null&&active.carCallback.hasCarController();
  }
+ static void projectionChanged(){
+  RadioPlaybackService service=active;
+  if(service!=null&&service.session!=null&&service.carCallback!=null)
+   service.carCallback.projectionChanged(service.session);
+ }
  static void carOutputChanged(){
   RadioPlaybackService service=active;
   if(service!=null&&service.session!=null&&service.carCallback!=null)
