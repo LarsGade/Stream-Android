@@ -23,7 +23,9 @@ final class PlaybackTracker implements Player.Listener {
   return Objects.equals(item.mediaMetadata.mediaType,MediaMetadata.MEDIA_TYPE_MUSIC)?"music:"+uri:uri;
  }
  private static boolean historyDisabled(MediaItem item){
-  return item!=null&&item.mediaMetadata.extras!=null&&item.mediaMetadata.extras.getBoolean("history_disabled");
+  return item!=null&&(item.mediaId.startsWith(CarRadioCatalog.PREFIX)
+   ||Objects.equals(item.mediaMetadata.mediaType,MediaMetadata.MEDIA_TYPE_RADIO_STATION)
+   ||item.mediaMetadata.extras!=null&&item.mediaMetadata.extras.getBoolean("history_disabled"));
  }
  private void capture(boolean force){
   if(closed)return;

@@ -204,7 +204,7 @@ public final class CarRadioCallback implements MediaLibrarySession.Callback {
   if(selected==null)throw new IllegalStateException("Ingen tidligere lydafspilning.");
   List<MediaItem> queue;
   int start=0;
-  long position=0;
+  long position=C.TIME_UNSET;
   if(selected.file!=null){
    queue=catalog.resumeAudioQueue(selected.file);
    String uri=selected.file.uri;
@@ -302,7 +302,8 @@ public final class CarRadioCallback implements MediaLibrarySession.Callback {
    long resume=position;
    if(start<resolved.size()){
     LocalMedia file=CarAudioCatalog.file(resolved.get(start));
-    if(file!=null&&(resume==C.TIME_UNSET||resume==0))resume=PlaybackHistory.carMark(catalog.context(),file).resume();
+    if(resolved.get(start).mediaId.startsWith(CarRadioCatalog.PREFIX))resume=C.TIME_UNSET;
+    else if(file!=null&&(resume==C.TIME_UNSET||resume==0))resume=PlaybackHistory.carMark(catalog.context(),file).resume();
    }
    return new MediaSession.MediaItemsWithStartPosition(resolved,start,resume);
   },MoreExecutors.directExecutor());

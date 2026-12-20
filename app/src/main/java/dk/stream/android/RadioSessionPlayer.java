@@ -24,6 +24,8 @@ public final class RadioSessionPlayer extends ForwardingPlayer {
   Player.Commands commands=super.getAvailableCommands();
   if(CarAudioCatalog.file(getCurrentMediaItem())!=null)return commands;
   Player.Commands.Builder radio=commands.buildUpon().remove(COMMAND_SEEK_BACK).remove(COMMAND_SEEK_FORWARD);
+  if(getCurrentMediaItem()!=null&&getCurrentMediaItem().mediaId.startsWith(CarRadioCatalog.PREFIX))
+   radio.remove(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM);
   int[] navigation={COMMAND_SEEK_TO_NEXT,COMMAND_SEEK_TO_PREVIOUS,COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM};
   if(switchStation!=null&&radioItem())radio.addAll(navigation);
   else radio.removeAll(navigation);

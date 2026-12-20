@@ -94,7 +94,7 @@ public final class RadioPlaybackService extends MediaLibraryService {
  private ExoPlayer temporarilyInterruptedRadio;
  private final RadioRecoveryState recovery=new RadioRecoveryState();
  private final android.os.Handler recoveryHandler=new android.os.Handler(android.os.Looper.getMainLooper());
- private final Runnable recoveryTick=new Runnable(){public void run(){if(active!=RadioPlaybackService.this||player==null)return;if(current!=null&&LocalAudioService.current()==null&&!CastPlayback.hasMedia(RadioPlaybackService.this)&&recovery.retry(android.os.SystemClock.elapsedRealtime(),player.getCurrentPosition(),player.getPlaybackSuppressionReason()!=Player.PLAYBACK_SUPPRESSION_REASON_NONE)){try{restartPlayer(null,true);}catch(RuntimeException failed){handleRadioFailure();}}publishProgramme();recoveryHandler.postDelayed(this,2000);}};
+ private final Runnable recoveryTick=new Runnable(){public void run(){if(active!=RadioPlaybackService.this||player==null)return;if(current!=null&&LocalAudioService.current()==null&&!CastPlayback.hasMedia(RadioPlaybackService.this)&&recovery.retry(android.os.SystemClock.elapsedRealtime(),player.getCurrentPosition(),player.getPlaybackSuppressionReason()!=Player.PLAYBACK_SUPPRESSION_REASON_NONE)){try{restartLivePlayer(null);}catch(RuntimeException failed){handleRadioFailure();}}publishProgramme();recoveryHandler.postDelayed(this,2000);}};
  public static boolean recovering(){return active!=null&&active.recovery.wanted()&&active.player!=null&&(active.player.getPlaybackState()==Player.STATE_IDLE||active.player.getPlaybackState()==Player.STATE_ENDED);}
 
  public static Player audioPlayer() {return active==null?null:active.sessionPlayer;}
@@ -146,11 +146,11 @@ public final class RadioPlaybackService extends MediaLibraryService {
   player.play();
  }
  private void resumeRadio(){if(player.getCurrentMediaItem()==null)return;
-  if(CarTvCatalog.item(player.getCurrentMediaItem())){restartPlayer(null,true);return;}
-  if(CarAudioCatalog.file(player.getCurrentMediaItem())!=null){foreground();if(player.getPlaybackState()==Player.STATE_ENDED)player.seekTo(0);if(player.getPlaybackState()==Player.STATE_IDLE)player.prepare();player.play();return;}recovery.request(android.os.SystemClock.elapsedRealtime());restartPlayer(null,true);}
- private void restartPlayer(MediaItem replacement,boolean live){
+  if(CarTvCatalog.item(player.getCurrentMediaItem())){restartLivePlayer(null);return;}
+  if(CarAudioCatalog.file(player.getCurrentMediaItem())!=null){foreground();if(player.getPlaybackState()==Player.STATE_ENDED)player.seekTo(0);if(player.getPlaybackState()==Player.STATE_IDLE)player.prepare();player.play();return;}recovery.request(android.os.SystemClock.elapsedRealtime());restartLivePlayer(null);}
+ private void restartLivePlayer(MediaItem replacement){
   temporarilyInterruptedRadio=null;
-  MediaItem item=replacement!=null?replacement:player.getCurrentMediaItem();if(item==null)return;programmeMediaId=null;programmeTitle="";long position=!live&&replacement==null&&player.isCurrentMediaItemSeekable()?player.getCurrentPosition():C.TIME_UNSET;boolean wasBehind=behindLive;
+  MediaItem item=replacement!=null?replacement:player.getCurrentMediaItem();if(item==null)return;programmeMediaId=null;programmeTitle="";
   ExoPlayer previous=player;
   int index=previous.getCurrentMediaItemIndex();
   java.util.List<MediaItem> queue=new java.util.ArrayList<>();
@@ -160,10 +160,10 @@ public final class RadioPlaybackService extends MediaLibraryService {
   previous.removeListener(radioEvents);PlaybackTracker.detach(previous);BluetoothOutputButton.unregister(previous);previous.pause();previous.stop();
   loudness.detach();
   createPlayer();
-  if(queue.isEmpty())player.setMediaItem(item,position);
-  else player.setMediaItems(queue,index,position);
+  if(queue.isEmpty())player.setMediaItem(item,C.TIME_UNSET);
+  else player.setMediaItems(queue,index,C.TIME_UNSET);
   session.setPlayer(sessionPlayer);previous.release();
-  foreground();player.prepare();player.play();behindLive=!live&&position!=C.TIME_UNSET&&wasBehind;recovery.resetProgress(android.os.SystemClock.elapsedRealtime());RadioWidgetProvider.refresh(this);
+  foreground();player.prepare();player.play();behindLive=false;recovery.resetProgress(android.os.SystemClock.elapsedRealtime());RadioWidgetProvider.refresh(this);
  }
  private void handleRadioFailure(){error=getString(R.string.radio_error);android.util.Log.w("StreamRadio","Radio playback interrupted; rebuilding on retry");recovery.failure(android.os.SystemClock.elapsedRealtime());if(recovery.exhausted())player.pause();RadioWidgetProvider.refresh(this);}
  private void publishProgramme(){
@@ -330,7 +330,7 @@ public final class RadioPlaybackService extends MediaLibraryService {
    String query=intent.getStringExtra(android.app.SearchManager.QUERY);if(query==null||query.trim().isEmpty()) return START_NOT_STICKY;
    foreground();MediaItem request=new MediaItem.Builder().setRequestMetadata(new MediaItem.RequestMetadata.Builder().setSearchQuery(query).build()).build();
    com.google.common.util.concurrent.Futures.addCallback(carCallback.onAddMediaItems(session,null,java.util.Collections.singletonList(request)),new com.google.common.util.concurrent.FutureCallback<java.util.List<MediaItem>>() {
-    public void onSuccess(java.util.List<MediaItem> items) {if(active!=RadioPlaybackService.this || items==null||items.isEmpty()) return;LocalMedia file=CarAudioCatalog.file(items.get(0));player.setMediaItem(items.get(0),file==null?0:PlaybackHistory.resume(RadioPlaybackService.this,file));sessionPlayer.play();}
+    public void onSuccess(java.util.List<MediaItem> items) {if(active!=RadioPlaybackService.this || items==null||items.isEmpty()) return;LocalMedia file=CarAudioCatalog.file(items.get(0));player.setMediaItem(items.get(0),file==null?C.TIME_UNSET:PlaybackHistory.resume(RadioPlaybackService.this,file));sessionPlayer.play();}
     public void onFailure(Throwable error) {if(active==RadioPlaybackService.this) {sessionPlayer.stop();androidx.core.app.ServiceCompat.stopForeground(RadioPlaybackService.this,androidx.core.app.ServiceCompat.STOP_FOREGROUND_REMOVE);stopSelf();}}
    },androidx.core.content.ContextCompat.getMainExecutor(this));return START_NOT_STICKY;
   }
@@ -346,7 +346,7 @@ public final class RadioPlaybackService extends MediaLibraryService {
    if(current==null || item==null) {if(current==null) stopSelf();return START_NOT_STICKY;}
    foreground();error="";
    // Reload the item instead of resuming its paused buffer, including non-seekable MP3/AAC radio.
-   recovery.request(android.os.SystemClock.elapsedRealtime());restartPlayer(item,true);behindLive=false;
+   recovery.request(android.os.SystemClock.elapsedRealtime());restartLivePlayer(item);behindLive=false;
    RadioWidgetProvider.refresh(this);return START_NOT_STICKY;
   }
   if(TRANSPORT_TOGGLE.equals(action)) {if(current==null&&selectedFile()==null&&!CarTvCatalog.item(player.getCurrentMediaItem())) {stopSelf();return START_NOT_STICKY;}if(player.getPlayWhenReady()) sessionPlayer.pause();else sessionPlayer.play();RadioWidgetProvider.refresh(this);return START_NOT_STICKY;}
@@ -371,7 +371,7 @@ public final class RadioPlaybackService extends MediaLibraryService {
    {
     LocalAudioService.stopForSourceSwitch(this);
     current=station;LastAudio.radio(this,station);
-    recovery.request(android.os.SystemClock.elapsedRealtime());restartPlayer(carCatalog.item(station,true),true);behindLive=false;loadArtwork(station);
+    recovery.request(android.os.SystemClock.elapsedRealtime());restartLivePlayer(carCatalog.item(station,true));behindLive=false;loadArtwork(station);
    }
    RadioWidgetProvider.refresh(this);
   } catch(Exception failure) {sessionPlayer.stop();current=null;androidx.core.app.ServiceCompat.stopForeground(this,androidx.core.app.ServiceCompat.STOP_FOREGROUND_REMOVE);stopSelf();RadioWidgetProvider.refresh(this);}

@@ -80,6 +80,15 @@ public class CarRadioTest {
   assertEquals("podcast-folder",item.mediaMetadata.artworkUri.getPathSegments().get(0));
   assertTrue(item.mediaMetadata.isBrowsable);
  }
+ @Test public void radioIgnoresOldCarPositionAndResumesLive()throws Exception{
+  MediaItem item=new MediaItem.Builder().setMediaId("radio:nova").build();
+  var result=callback.onSetMediaItems(null,null,List.of(item),0,123456).get(5,TimeUnit.SECONDS);
+  assertEquals(C.TIME_UNSET,result.startPositionMs);
+  LastAudio.radio(context,new RadioStation("nova","Nova",server.url("/nova.mp3").toString(),""));
+  var resumed=callback.onPlaybackResumption(null,null).get(5,TimeUnit.SECONDS);
+  assertEquals(C.TIME_UNSET,resumed.startPositionMs);
+  assertEquals("radio:nova",resumed.mediaItems.get(resumed.startIndex).mediaId);
+ }
  @Test public void playingARadioFavoriteExposesTheOtherFavoritesInTheQueue() throws Exception {
   MediaItem selected=new MediaItem.Builder().setMediaId("radio:nova").build();
   var result=callback.onSetMediaItems(null,null,List.of(selected),0,0).get(5,TimeUnit.SECONDS);
