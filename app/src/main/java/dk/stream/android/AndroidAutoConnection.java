@@ -13,7 +13,7 @@ import java.util.concurrent.Executors;
 /** Observes the same projection state as the AndroidX CarConnection API. */
 final class AndroidAutoConnection {
  private static final String AUTHORITY="androidx.car.app.connection";
- private static final String UPDATED=AUTHORITY+".action.CAR_CONNECTION_UPDATED";
+ static final String UPDATED=AUTHORITY+".action.CAR_CONNECTION_UPDATED";
  private static final String STATE="CarConnectionState";
  private static final Handler main=new Handler(Looper.getMainLooper());
  private static final java.util.concurrent.ExecutorService worker=Executors.newSingleThreadExecutor();
@@ -49,9 +49,11 @@ final class AndroidAutoConnection {
  // Some head units keep the media session open after projection ends.
  static void playbackChanged(){
   main.removeCallbacks(verifyConnection);
-  if(application!=null&&projected&&!reading&&BluetoothPlayback.hasPlaybackRequest())
+  if(application!=null&&projected&&!reading&&(BluetoothPlayback.hasPlaybackRequest()||connection!=null))
    main.postDelayed(verifyConnection,500);
  }
+
+ static void refresh(){readState();}
 
  private static void readState(){
   Context context=application;
@@ -104,22 +106,54 @@ final class AndroidAutoConnection {
   if(detached==streamDetached)return;
   streamDetached=detached;
   if(detached)BluetoothPlayback.pauseForCarDisconnect();
+  BluetoothOutputButton.useCarRoute(projected&&!detached);
   RadioPlaybackService.carOutputChanged();
  }
 
  static void updateProjection(int state){
   if(state==2&&!projected){
    projected=true;
+   BluetoothOutputButton.useCarRoute(true);
    RadioPlaybackService.phonePlaybackChanged();
    RadioPlaybackService.projectionChanged();
+   if(application!=null&&!RadioPlaybackService.running())connectForResume(application);
   }else if(state!=2&&projected){
    projected=false;
    streamDetached=false;
    main.removeCallbacks(verifyConnection);
    BluetoothPlayback.pauseForCarDisconnect();
+   BluetoothOutputButton.useCarRoute(false);
+   releaseConnection();
    RadioPlaybackService.projectionChanged();
    RadioPlaybackService.carOutputChanged();
   }
+ }
+
+ private static com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.MediaController> connection;
+ private static final Runnable release=AndroidAutoConnection::releaseConnection;
+ private static void releaseConnection(){
+  main.removeCallbacks(release);
+  if(connection!=null)androidx.media3.session.MediaController.releaseFuture(connection);
+  connection=null;
+ }
+
+ private static void connectForResume(Context context){
+  worker.execute(()->{
+   try{
+    if(LastAudio.read(context)==null||!new LibraryStore(context).load().androidAutoAutoPlay)return;
+   }catch(Exception failure){
+    android.util.Log.w("StreamAuto","Cannot read playback settings",failure);
+    return;
+   }
+   main.post(()->{
+    if(!projected||streamDetached||RadioPlaybackService.running()||connection!=null)return;
+    var token=new androidx.media3.session.SessionToken(context,new android.content.ComponentName(context,RadioPlaybackService.class));
+    connection=new androidx.media3.session.MediaController.Builder(context,token).buildAsync();
+    // Media3 owns the foreground service once playback starts.
+    main.postDelayed(release,25000);
+    playbackChanged();
+   });
+  });
  }
 
  private AndroidAutoConnection(){}

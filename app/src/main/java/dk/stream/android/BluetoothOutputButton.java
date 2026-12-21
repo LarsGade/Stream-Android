@@ -16,7 +16,18 @@ final class BluetoothOutputButton extends androidx.appcompat.widget.AppCompatIma
  BluetoothOutputButton(Context context){super(context);setImageResource(R.drawable.ic_bluetooth);setBackgroundColor(Color.TRANSPARENT);setPadding(0,0,0,0);setScaleType(ScaleType.CENTER);setVisibility(GONE);setContentDescription(UiText.text("Vælg Bluetooth-enhed eller telefonhøjttaler"));setOnClickListener(view->choose());refresh();}
  static boolean streamPlaying(){for(ExoPlayer player:new ArrayList<>(players.keySet()))try{if(player.getPlayWhenReady()&&player.getPlaybackSuppressionReason()==androidx.media3.common.Player.PLAYBACK_SUPPRESSION_REASON_NONE&&player.getPlaybackState()!=androidx.media3.common.Player.STATE_IDLE&&player.getPlaybackState()!=androidx.media3.common.Player.STATE_ENDED&&player.getPlayerError()==null)return true;}catch(IllegalStateException ignored){}return false;}
  private static boolean bluetooth(AudioDeviceInfo info){int type=info.getType();return type==AudioDeviceInfo.TYPE_BLUETOOTH_A2DP||type==AudioDeviceInfo.TYPE_BLUETOOTH_SCO||type==26||type==27||type==30;}
- static AudioDeviceInfo preferred(Context context){AudioManager manager=(AudioManager)context.getSystemService(Context.AUDIO_SERVICE);android.content.SharedPreferences prefs=context.getSharedPreferences("audio_output",0);int id=prefs.getInt("device",-1),type=prefs.getInt("type",-1);String name=prefs.getString("name","");for(AudioDeviceInfo info:manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)){if(type==AudioDeviceInfo.TYPE_BUILTIN_SPEAKER&&info.getType()==type)return info;if(!name.isEmpty()){if(info.getType()==type&&name.equals(info.getProductName().toString()))return info;}else if(info.getId()==id&&(type<0||info.getType()==type))return info;}return null;}
+ private static boolean useCarRoute;
+ static void useCarRoute(boolean enabled){
+  useCarRoute=enabled;
+  for(ExoPlayer player:new ArrayList<>(players.keySet())){
+   try{player.setPreferredAudioDevice(preferred(players.get(player)));}
+   catch(RuntimeException unavailable){/* Let Android select the available device. */}
+  }
+ }
+
+ static AudioDeviceInfo preferred(Context context){
+  if(useCarRoute)return null;
+  AudioManager manager=(AudioManager)context.getSystemService(Context.AUDIO_SERVICE);android.content.SharedPreferences prefs=context.getSharedPreferences("audio_output",0);int id=prefs.getInt("device",-1),type=prefs.getInt("type",-1);String name=prefs.getString("name","");for(AudioDeviceInfo info:manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)){if(type==AudioDeviceInfo.TYPE_BUILTIN_SPEAKER&&info.getType()==type)return info;if(!name.isEmpty()){if(info.getType()==type&&name.equals(info.getProductName().toString()))return info;}else if(info.getId()==id&&(type<0||info.getType()==type))return info;}return null;}
 
  static void register(Context context,ExoPlayer player){register(context,player,player::play);}
  static void unregister(ExoPlayer player){players.remove(player);BluetoothPlayback.unregister(player);}
@@ -83,6 +94,7 @@ final class BluetoothOutputButton extends androidx.appcompat.widget.AppCompatIma
  }
 
  private void select(AudioDeviceInfo device){
+  useCarRoute=false;
   getContext().getSharedPreferences("audio_output",0).edit()
       .putInt("device",device.getId()).putInt("type",device.getType())
       .putString("name",device.getProductName().toString()).apply();

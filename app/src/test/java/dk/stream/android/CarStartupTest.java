@@ -17,17 +17,17 @@ public class CarStartupTest {
   assertFalse(CarStartup.ready(true,true,false));
  }
  @Test public void sameControllerCanResumeAfterProjectionReturns(){
-  assertTrue(CarStartup.shouldResume(true,true,false,false));
-  assertFalse(CarStartup.shouldResume(false,true,false,false));
-  assertTrue(CarStartup.shouldResume(true,true,false,false));
+  assertTrue(CarStartup.shouldResume(true,false,false));
+  assertFalse(CarStartup.shouldResume(false,false,false));
+  assertTrue(CarStartup.shouldResume(true,false,false));
  }
- @Test public void controllerMayArriveAfterProjection(){
-  assertFalse(CarStartup.shouldResume(true,false,false,false));
-  assertTrue(CarStartup.shouldResume(true,true,false,false));
+ @Test public void confirmedProjectionDoesNotWaitForCarController(){
+  assertFalse(CarStartup.shouldResume(false,false,false));
+  assertTrue(CarStartup.shouldResume(true,false,false));
  }
  @Test public void activeOrDetachedPlayerIsLeftAlone(){
-  assertFalse(CarStartup.shouldResume(true,true,false,true));
-  assertFalse(CarStartup.shouldResume(true,true,true,false));
+  assertFalse(CarStartup.shouldResume(true,false,true));
+  assertFalse(CarStartup.shouldResume(true,true,false));
  }
  @Test public void pausedQueueIsReusedOnlyForTheMostRecentSelection(){
   assertTrue(CarStartup.reuseQueue("file:episode","file:episode"));

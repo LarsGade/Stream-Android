@@ -32,6 +32,7 @@ public final class RadioPlaybackService extends MediaLibraryService {
  }
  private static RadioPlaybackService active;
  static void stopForSourceSwitch(Context context){RadioPlaybackService service=active;if(service!=null)service.stopRadioPlayback();else context.stopService(new Intent(context,RadioPlaybackService.class));}
+ static boolean running(){return active!=null;}
  static boolean hasCarController(){
   return active!=null&&active.carCallback!=null&&active.carCallback.hasCarController();
  }
@@ -128,6 +129,7 @@ public final class RadioPlaybackService extends MediaLibraryService {
   session=new MediaLibrarySession.Builder(this,sessionPlayer,carCallback).setId("stream-radio").setCustomLayout(CarRadioCallback.transportButtons()).setMediaButtonPreferences(CarRadioCallback.transportButtons()).setSessionActivity(PlaybackNotices.open(this,0)).build();
   addSession(session);
   phonePlaybackChanged();
+  if(AndroidAutoConnection.projected())carCallback.projectionChanged(session);
   recoveryHandler.postDelayed(recoveryTick,2000);
  }
  private void createPlayer(){
