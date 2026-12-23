@@ -1,6 +1,6 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:background="@drawable/radio_widget_wide_background">
+    android:id="@+id/stream_widget_root" android:orientation="vertical" android:background="@drawable/radio_widget_wide_background">
     <LinearLayout android:id="@+id/stream_widget_top" android:layout_width="match_parent"
         android:paddingStart="@dimen/stream_widget_side_padding" android:paddingEnd="@dimen/stream_widget_side_padding"
         android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" />

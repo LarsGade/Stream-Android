@@ -90,8 +90,7 @@ public final class RadioQueueWidgetProvider extends AppWidgetProvider {
   views.setContentDescription(R.id.widget_logo,station==null
    ?context.getString(R.string.radio_widget_queue_choose):station.displayName());
   bindPlayButton(context,views,playing);
-  views.setInt(R.id.widget_root,"setBackgroundResource",border
-   ?R.drawable.radio_queue_bordered_background:R.drawable.radio_queue_background);
+  views.setInt(R.id.widget_root,"setBackgroundResource",WidgetBackground.card(context,id,border));
   views.setTextViewText(R.id.widget_station_name,station==null
    ?context.getString(R.string.radio_widget_queue_choose):station.displayName());
   float scale=applyCardSize(context,views,id,embedded);
@@ -131,6 +130,8 @@ public final class RadioQueueWidgetProvider extends AppWidgetProvider {
 
  @Override public void onUpdate(Context context,AppWidgetManager manager,int[] ids){for(int id:ids)safeUpdate(context,manager,id);}
  @Override public void onAppWidgetOptionsChanged(Context context,AppWidgetManager manager,int id,android.os.Bundle options){safeUpdate(context,manager,id);}
- @Override public void onRestored(Context context,int[] oldIds,int[] newIds){android.content.SharedPreferences prefs=context.getSharedPreferences("radio_widgets",0);android.content.SharedPreferences.Editor edit=prefs.edit();for(int old:oldIds)edit.remove("queue_"+old).remove("station_"+old).remove("border_"+old);for(int i=0;i<Math.min(oldIds.length,newIds.length);i++){String queue=prefs.getString("queue_"+oldIds[i],null),station=prefs.getString("station_"+oldIds[i],null);if(queue!=null)edit.putString("queue_"+newIds[i],queue);if(station!=null)edit.putString("station_"+newIds[i],station);if(prefs.contains("border_"+oldIds[i]))edit.putBoolean("border_"+newIds[i],prefs.getBoolean("border_"+oldIds[i],true));}edit.apply();onUpdate(context,AppWidgetManager.getInstance(context),newIds);}
- @Override public void onDeleted(Context context,int[] ids){for(int id:ids){clearRequest(context,id);rendered.remove(id);}android.content.SharedPreferences.Editor edit=context.getSharedPreferences("radio_widgets",0).edit();for(int id:ids)edit.remove("station_"+id).remove("queue_"+id).remove("border_"+id);edit.apply();}
+ @Override public void onRestored(Context context,int[] oldIds,int[] newIds){
+  WidgetBackground.remap(context,oldIds,newIds);
+  android.content.SharedPreferences prefs=context.getSharedPreferences("radio_widgets",0);android.content.SharedPreferences.Editor edit=prefs.edit();for(int old:oldIds)edit.remove("queue_"+old).remove("station_"+old).remove("border_"+old);for(int i=0;i<Math.min(oldIds.length,newIds.length);i++){String queue=prefs.getString("queue_"+oldIds[i],null),station=prefs.getString("station_"+oldIds[i],null);if(queue!=null)edit.putString("queue_"+newIds[i],queue);if(station!=null)edit.putString("station_"+newIds[i],station);if(prefs.contains("border_"+oldIds[i]))edit.putBoolean("border_"+newIds[i],prefs.getBoolean("border_"+oldIds[i],true));}edit.apply();onUpdate(context,AppWidgetManager.getInstance(context),newIds);}
+ @Override public void onDeleted(Context context,int[] ids){WidgetBackground.remove(context,ids);for(int id:ids){clearRequest(context,id);rendered.remove(id);}android.content.SharedPreferences.Editor edit=context.getSharedPreferences("radio_widgets",0).edit();for(int id:ids)edit.remove("station_"+id).remove("queue_"+id).remove("border_"+id);edit.apply();}
 }

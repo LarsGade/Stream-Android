@@ -14,6 +14,7 @@ public final class PageWidgetProvider extends AppWidgetProvider {
  static void refresh(Context context){AppWidgetManager manager=AppWidgetManager.getInstance(context);for(int id:manager.getAppWidgetIds(new ComponentName(context,PageWidgetProvider.class)))update(context,manager,id);StreamWidgetProvider.refresh(context);}
  static void update(Context context,AppWidgetManager manager,int id){
   String page=page(context,id);boolean configured=PageShortcut.valid(page);RemoteViews views=new RemoteViews(context.getPackageName(),R.layout.page_widget);
+  WidgetBackground.bind(context,id,views,R.id.page_widget_root,true);
   views.setTextViewText(R.id.page_widget_name,configured?UiText.text(page):context.getString(R.string.page_widget_choose));
   views.setContentDescription(R.id.page_widget_root,configured?UiText.text(page):context.getString(R.string.page_widget_choose));
   int pixels=context.getResources().getDimensionPixelSize(R.dimen.widget_tile_logo_size);views.setImageViewBitmap(R.id.page_widget_icon,HomePageIcons.circle(configured?page:"Podcast",pixels));
@@ -22,6 +23,8 @@ public final class PageWidgetProvider extends AppWidgetProvider {
  }
  @Override public void onUpdate(Context context,AppWidgetManager manager,int[] ids){for(int id:ids)update(context,manager,id);}
  @Override public void onAppWidgetOptionsChanged(Context context,AppWidgetManager manager,int id,android.os.Bundle options){update(context,manager,id);}
- @Override public void onDeleted(Context context,int[] ids){SharedPreferences.Editor editor=context.getSharedPreferences("page_widgets",0).edit();for(int id:ids)editor.remove("page_"+id);editor.apply();}
- @Override public void onRestored(Context context,int[] oldIds,int[] newIds){SharedPreferences prefs=context.getSharedPreferences("page_widgets",0);SharedPreferences.Editor editor=prefs.edit();for(int id:oldIds)editor.remove("page_"+id);for(int i=0;i<Math.min(oldIds.length,newIds.length);i++){String page=prefs.getString("page_"+oldIds[i],"");if(PageShortcut.valid(page))editor.putString("page_"+newIds[i],page);}editor.apply();onUpdate(context,AppWidgetManager.getInstance(context),newIds);}
+ @Override public void onDeleted(Context context,int[] ids){WidgetBackground.remove(context,ids);SharedPreferences.Editor editor=context.getSharedPreferences("page_widgets",0).edit();for(int id:ids)editor.remove("page_"+id);editor.apply();}
+ @Override public void onRestored(Context context,int[] oldIds,int[] newIds){
+  WidgetBackground.remap(context,oldIds,newIds);
+  SharedPreferences prefs=context.getSharedPreferences("page_widgets",0);SharedPreferences.Editor editor=prefs.edit();for(int id:oldIds)editor.remove("page_"+id);for(int i=0;i<Math.min(oldIds.length,newIds.length);i++){String page=prefs.getString("page_"+oldIds[i],"");if(PageShortcut.valid(page))editor.putString("page_"+newIds[i],page);}editor.apply();onUpdate(context,AppWidgetManager.getInstance(context),newIds);}
 }

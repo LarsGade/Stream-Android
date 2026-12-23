@@ -99,6 +99,7 @@ public final class StreamWidgetProvider extends AppWidgetProvider {
  static RemoteViews views(Context context,int id,StreamWidgetLayout layout,Library library){
   String pkg=context.getPackageName();
   RemoteViews result=new RemoteViews(pkg,R.layout.stream_widget);
+  WidgetBackground.bind(context,id,result,R.id.stream_widget_root,true);
   result.removeAllViews(R.id.stream_widget_top);
   boolean pairedPages=isPage(layout.at(0))&&isPage(layout.at(2));
   for(int cell=0;cell<StreamWidgetLayout.RADIO;){
@@ -252,6 +253,8 @@ public final class StreamWidgetProvider extends AppWidgetProvider {
   update(context,manager,id);
  }
  @Override public void onRestored(Context context,int[] oldIds,int[] newIds){
+  WidgetBackground.remap(context,oldIds,newIds);
+
   SharedPreferences store=prefs(context);
   SharedPreferences.Editor edit=store.edit();
   for(int id:oldIds)remove(edit,id);
@@ -267,7 +270,7 @@ public final class StreamWidgetProvider extends AppWidgetProvider {
   edit.apply();
   onUpdate(context,AppWidgetManager.getInstance(context),newIds);
  }
- @Override public void onDeleted(Context context,int[] ids){
+ @Override public void onDeleted(Context context,int[] ids){WidgetBackground.remove(context,ids);
   SharedPreferences.Editor edit=prefs(context).edit();
   for(int id:ids)remove(edit,id);
   edit.apply();

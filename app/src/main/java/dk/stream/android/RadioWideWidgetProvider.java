@@ -44,7 +44,9 @@ public final class RadioWideWidgetProvider extends AppWidgetProvider {
  }
  private static void clearRequest(Context context,int id){CustomTarget<Bitmap> target=requests.remove(id);requestKeys.remove(id);if(target!=null)Glide.with(context.getApplicationContext()).clear(target);}
  static RemoteViews views(Context context,int id,RadioStation station,Bitmap image){
-  RemoteViews views=new RemoteViews(context.getPackageName(),R.layout.radio_widget_wide);views.setImageViewResource(R.id.widget_logo,R.drawable.ic_channel);if(image!=null)views.setImageViewBitmap(R.id.widget_logo,image);
+  RemoteViews views=new RemoteViews(context.getPackageName(),R.layout.radio_widget_wide);
+  WidgetBackground.bind(context,id,views,R.id.widget_root,true);
+  views.setImageViewResource(R.id.widget_logo,R.drawable.ic_channel);if(image!=null)views.setImageViewBitmap(R.id.widget_logo,image);
   boolean playing=station!=null&&RadioPlaybackService.widgetPlaying(context,station.id);views.setImageViewResource(R.id.widget_play,playing?R.drawable.ic_widget_pause:R.drawable.ic_widget_play);
   views.setContentDescription(R.id.widget_logo,station==null?context.getString(R.string.radio_favorites_empty):station.displayName());views.setContentDescription(R.id.widget_play,context.getString(playing?R.string.pause_action:R.string.play_action));
   PendingIntent action=null;
@@ -53,5 +55,8 @@ public final class RadioWideWidgetProvider extends AppWidgetProvider {
   return views;
  }
  @Override public void onUpdate(Context context,AppWidgetManager manager,int[] ids){for(int id:ids)safeUpdate(context,manager,id);}
- @Override public void onDeleted(Context context,int[] ids){for(int id:ids)clearRequest(context,id);android.content.SharedPreferences.Editor edit=context.getSharedPreferences("radio_widgets",0).edit();for(int id:ids)edit.remove("station_"+id);edit.apply();}
+ @Override public void onDeleted(Context context,int[] ids){WidgetBackground.remove(context,ids);for(int id:ids)clearRequest(context,id);android.content.SharedPreferences.Editor edit=context.getSharedPreferences("radio_widgets",0).edit();for(int id:ids)edit.remove("station_"+id);edit.apply();}
+ @Override public void onRestored(Context context,int[] oldIds,int[] newIds){
+  RadioWidgetProvider.restoreStations(context,oldIds,newIds);
+ }
 }

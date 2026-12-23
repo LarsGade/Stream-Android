@@ -52,6 +52,7 @@ public final class RadioWidgetProvider extends AppWidgetProvider {
  }
  static RemoteViews views(Context context,int widgetId,RadioStation station) {
   RemoteViews views=new RemoteViews(context.getPackageName(),R.layout.radio_widget);
+  WidgetBackground.bind(context,widgetId,views,R.id.widget_root,false);
   views.setContentDescription(R.id.widget_logo,station==null?context.getString(R.string.radio_widget_choose):station.displayName());
   views.setImageViewResource(R.id.widget_logo,R.drawable.ic_channel);
   if(station!=null) {
@@ -78,5 +79,19 @@ public final class RadioWidgetProvider extends AppWidgetProvider {
   if(Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction()))refresh(context);
  }
  @Override public void onUpdate(Context context,AppWidgetManager manager,int[] ids) {for(int id:ids) update(context,manager,id);}
- @Override public void onDeleted(Context context,int[] ids) {android.content.SharedPreferences.Editor edit=context.getSharedPreferences("radio_widgets",0).edit();for(int id:ids) {edit.remove("station_"+id);feedback.remove(id);}edit.apply();}
+ @Override public void onDeleted(Context context,int[] ids) {WidgetBackground.remove(context,ids);android.content.SharedPreferences.Editor edit=context.getSharedPreferences("radio_widgets",0).edit();for(int id:ids) {edit.remove("station_"+id);feedback.remove(id);}edit.apply();}
+ @Override public void onRestored(Context context,int[] oldIds,int[] newIds){
+  restoreStations(context,oldIds,newIds);
+ }
+ static void restoreStations(Context context,int[] oldIds,int[] newIds){
+  WidgetBackground.remap(context,oldIds,newIds);
+  var prefs=context.getSharedPreferences("radio_widgets",0);
+  var edit=prefs.edit();
+  for(int id:oldIds)edit.remove("station_"+id);
+  for(int i=0;i<Math.min(oldIds.length,newIds.length);i++){
+   String station=prefs.getString("station_"+oldIds[i],null);
+   if(station!=null)edit.putString("station_"+newIds[i],station);
+  }
+  edit.apply();
+ }
 }

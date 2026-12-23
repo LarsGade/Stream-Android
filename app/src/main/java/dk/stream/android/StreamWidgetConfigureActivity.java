@@ -17,6 +17,7 @@ import java.util.List;
 
 @androidx.media3.common.util.UnstableApi
 public final class StreamWidgetConfigureActivity extends AppCompatActivity {
+ private android.widget.CheckBox background;
  private int widget;
  private Library library;
  private StreamWidgetLayout layout;
@@ -61,6 +62,8 @@ public final class StreamWidgetConfigureActivity extends AppCompatActivity {
   border=new android.widget.CheckBox(this);
   border.setText(R.string.stream_widget_border);
   border.setChecked(state==null?StreamWidgetProvider.showBorder(this,widget):state.getBoolean("border",true));
+  background=WidgetBackground.option(this,widget,state,true);
+  content.addView(background);
   content.addView(border);
   Button save=new Button(this);
   save.setText(R.string.save);
@@ -177,13 +180,16 @@ public final class StreamWidgetConfigureActivity extends AppCompatActivity {
   try{
    if(selectedStations().isEmpty()){chooseRadio();return;}
    if(!StreamWidgetProvider.owns(this,widget)||!StreamWidgetProvider.save(this,widget,layout,border.isChecked()))return;
-   StreamWidgetProvider.update(this,AppWidgetManager.getInstance(this),widget);
+   WidgetBackground.save(this,widget,background.isChecked());
+    StreamWidgetProvider.update(this,AppWidgetManager.getInstance(this),widget);
    setResult(RESULT_OK,new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,widget));
    finish();
   }catch(Exception failure){UiText.toast(this,R.string.storage_failed,android.widget.Toast.LENGTH_LONG).show();}
  }
 
  @Override protected void onSaveInstanceState(Bundle state){
+  if(background!=null)state.putBoolean("background",background.isChecked());
+
   super.onSaveInstanceState(state);
   if(border!=null)state.putBoolean("border",border.isChecked());
   if(layout!=null)try{state.putString("layout",layout.json());}catch(org.json.JSONException ignored){}

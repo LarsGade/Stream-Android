@@ -144,4 +144,30 @@ public class StreamWidgetLayoutTest {
    assertEquals(40,top+logo.getHeight()/2f,1f);
   }
  }
+ @Test public void backgroundsAreIndependentAndFollowRestoredIds(){
+  var context=RuntimeEnvironment.getApplication();
+  assertFalse(WidgetBackground.option(context,70,null,false).isChecked());
+  assertTrue(WidgetBackground.option(context,71,null,true).isChecked());
+  WidgetBackground.save(context,71,false);
+  assertEquals(android.R.color.transparent,WidgetBackground.card(context,71,false));
+  assertEquals(R.drawable.widget_border_only,WidgetBackground.card(context,71,true));
+  assertEquals(R.drawable.radio_queue_bordered_background,WidgetBackground.card(context,72,true));
+  WidgetBackground.remap(context,new int[]{71},new int[]{73});
+  assertTrue(WidgetBackground.shown(context,71,true));
+  assertFalse(WidgetBackground.shown(context,73,true));
+  WidgetBackground.remove(context,new int[]{73});
+  assertTrue(WidgetBackground.shown(context,73,true));
+ }
+ @Test public void transparentCompositeClearsBothLayers()throws Exception{
+  var context=RuntimeEnvironment.getApplication();
+  WidgetBackground.save(context,74,false);
+  var widget=StreamWidgetProvider.views(context,74,new StreamWidgetLayout(),new Library())
+   .apply(context,new FrameLayout(context));
+  assertEquals(0,widget.getBackground().getAlpha());
+  var bottom=(LinearLayout)widget.findViewById(R.id.stream_widget_bottom);
+  assertEquals(R.drawable.widget_border_only,WidgetBackground.card(context,74,true));
+  assertTrue(bottom.getChildAt(0).getBackground() instanceof android.graphics.drawable.GradientDrawable);
+  var shape=(android.graphics.drawable.GradientDrawable)bottom.getChildAt(0).getBackground();
+  assertEquals(android.graphics.Color.TRANSPARENT,shape.getColor().getDefaultColor());
+ }
 }
