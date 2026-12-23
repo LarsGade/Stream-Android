@@ -19,6 +19,7 @@ public final class PagePairWidgetProvider extends AppWidgetProvider {
  }
  static RemoteViews views(Context context,int id){
   RemoteViews pair=new RemoteViews(context.getPackageName(),R.layout.page_pair_widget);
+  WidgetBackground.bind(context,id,pair,R.id.page_pair_root,true);
   pair.removeAllViews(R.id.page_pair_top);
   pair.removeAllViews(R.id.page_pair_bottom);
   pair.addView(R.id.page_pair_top,PageWidgetProvider.row(context,id,page(context,id,TOP),true,"/top"));

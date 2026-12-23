@@ -177,6 +177,7 @@ public class StreamWidgetLayoutTest {
   var provider=new PagePairWidgetProvider();
   provider.onRestored(context,new int[]{90},new int[]{91});
   var pair=PagePairWidgetProvider.views(context,91).apply(context,new FrameLayout(context));
+  assertEquals(0,pair.getBackground().getAlpha());
   for(int slot:new int[]{R.id.page_pair_top,R.id.page_pair_bottom}){
    var row=pair.findViewById(slot).findViewById(R.id.page_widget_root);
    assertEquals(0,row.getBackground().getAlpha());
@@ -187,5 +188,20 @@ public class StreamWidgetLayoutTest {
   provider.onDeleted(context,new int[]{91});
   assertEquals("",PagePairWidgetProvider.page(context,91,PagePairWidgetProvider.TOP));
   assertEquals("",PagePairWidgetProvider.page(context,91,PagePairWidgetProvider.BOTTOM));
+ }
+ @Test public void pairedButtonsShareOneContinuousBackground(){
+  var context=RuntimeEnvironment.getApplication();
+  PagePairWidgetProvider.save(context,92,"Musik","Podcast");
+  var pair=PagePairWidgetProvider.views(context,92).apply(context,new FrameLayout(context));
+  assertTrue(pair.getBackground() instanceof android.graphics.drawable.GradientDrawable);
+  int size=android.view.View.MeasureSpec.makeMeasureSpec(200,android.view.View.MeasureSpec.EXACTLY);
+  pair.measure(size,size);
+  pair.layout(0,0,200,200);
+  var top=pair.findViewById(R.id.page_pair_top);
+  var bottom=pair.findViewById(R.id.page_pair_bottom);
+  assertEquals(100,top.getBottom());
+  assertEquals(top.getBottom(),bottom.getTop());
+  assertEquals(0,top.findViewById(R.id.page_widget_root).getBackground().getAlpha());
+  assertEquals(0,bottom.findViewById(R.id.page_widget_root).getBackground().getAlpha());
  }
 }

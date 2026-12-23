@@ -17,7 +17,8 @@ public final class PageWidgetProvider extends AppWidgetProvider {
  }
  static RemoteViews row(Context context,int id,String page,boolean pair,String suffix){
   boolean configured=PageShortcut.valid(page);RemoteViews views=new RemoteViews(context.getPackageName(),R.layout.page_widget);
-  WidgetBackground.bind(context,id,views,R.id.page_widget_root,true);
+  if(pair)views.setInt(R.id.page_widget_root,"setBackgroundResource",android.R.color.transparent);
+  else WidgetBackground.bind(context,id,views,R.id.page_widget_root,true);
   views.setTextViewText(R.id.page_widget_name,configured?UiText.text(page):context.getString(R.string.page_widget_choose));
   views.setContentDescription(R.id.page_widget_root,configured?UiText.text(page):context.getString(R.string.page_widget_choose));
   int pixels=context.getResources().getDimensionPixelSize(R.dimen.widget_tile_logo_size);views.setImageViewBitmap(R.id.page_widget_icon,HomePageIcons.circle(configured?page:"Podcast",pixels));
