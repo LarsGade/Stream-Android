@@ -228,7 +228,7 @@ public final class RadioBar extends SwipePlaybackBar {
   }
   if(image==null&&!casting&&podcastFile!=null&&!podcastFile.audio()&&video!=null)image=video.artwork();
   if(image==null)image=PlaybackArtwork.audioFileModel(podcastFile);
-  parked=title.isEmpty()&&video!=null?ParkedPlayback.read(getContext()):null;
+  parked=title.isEmpty()?ParkedPlayback.read(getContext()):null;
   if(parked!=null){
    parked=parked.withSavedTimeline(getContext());
    progressPosition=parked.position;
@@ -485,7 +485,7 @@ public final class RadioBar extends SwipePlaybackBar {
   return remote!=null&&remote.isLiveStream()&&remote.getMediaInfo()!=null&&remote.getMediaInfo().getMetadata()!=null&&remote.getMediaInfo().getMetadata().getMediaType()==com.google.android.gms.cast.MediaMetadata.MEDIA_TYPE_MUSIC_TRACK;
  }
  private void transport(){
-  if(parked!=null){video.resumeParked(parked);return;}
+  if(parked!=null){if(video!=null)video.resumeParked(parked);else open();return;}
   if(CastPlayback.image(getContext())){open();return;}
   if(CastPlayback.hasMedia(getContext())&&video!=null&&!video.title().isEmpty()&&video.liveChannel()){video.toggle();return;}
   if(CastPlayback.hasMedia(getContext())){com.google.android.gms.cast.framework.media.RemoteMediaClient remote=CastPlayback.remote(getContext());if(isCastRadio(remote))CastPlayback.toggleRadio(remote,remote.getMediaInfo());else CastPlayback.toggle(getContext());return;}

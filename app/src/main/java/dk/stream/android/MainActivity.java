@@ -2374,7 +2374,7 @@ public final class MainActivity extends AppCompatActivity {
    requestPermissions(new String[]{"android.permission.ACCESS_LOCAL_NETWORK"},7304);
    return;
   }
-  resetVideoAudioMode();videoContinuation=null;if(connectedCast()==null&&!startingFullscreenParkedVideo)exitFullscreen();pendingLocalVideo=null;ParkedPlayback.clear(this);PlaybackKeyboard.hide(this);
+  resetVideoAudioMode();videoContinuation=null;if(connectedCast()==null&&!startingFullscreenParkedVideo)exitFullscreen();pendingLocalVideo=null;PlaybackKeyboard.hide(this);
   if(tvAnchor!=null&&(channel.kind!=Playlist.Kind.TV||!channel.url.equals(tvActiveUrl))){tvAnchor=null;tvBackupIndex=0;tvActiveUrl=null;}
   final int castRequest=++castLoadGeneration;
   videoMinimized=false;
@@ -2386,7 +2386,7 @@ public final class MainActivity extends AppCompatActivity {
   if(!same) resumePosition=0;else rememberPlayback();
   if(channel.url.startsWith("content:")){playLocal(new LocalMedia(channel.url,channel.name,"video/*",false),requestedPosition>=0?requestedPosition:savedVideoPosition(channel),localPanel.playbackEntries());return;}
   if(!continuingVideoQueue&&!same)beginVideoPage();
-  selected=channel;PlaybackMark previous=PlaybackHistory.get(this,channel.url);long legacyPosition=library.lastPlayed!=null&&library.lastPlayed.url.equals(channel.url)?library.lastPlayedPosition:resumePosition;long savedPosition=channel.kind==Playlist.Kind.TV?0:requestedPosition>=0?requestedPosition:previous.duration>0?previous.resume():legacyPosition;changeLibrary(()->{library.lastPlayed=tvAnchor!=null?tvAnchor.channel:channel;library.lastPlayedPosition=savedPosition;});CastSession session=connectedCast();playbackPanel.setTitle(channel.name);showVideoPanel(true);if(session==null)playbackPanel.hideControls();status.setVisibility(View.GONE);hideFullscreenSystemBars();
+  selected=channel;PlaybackMark previous=PlaybackHistory.get(this,channel.url);long legacyPosition=library.lastPlayed!=null&&library.lastPlayed.url.equals(channel.url)?library.lastPlayedPosition:resumePosition;long savedPosition=channel.kind==Playlist.Kind.TV?0:requestedPosition>=0?requestedPosition:previous.duration>0?previous.resume():legacyPosition;ParkedPlayback.selectVideo(this,channel,savedPosition);changeLibrary(()->{library.lastPlayed=tvAnchor!=null?tvAnchor.channel:channel;library.lastPlayedPosition=savedPosition;});CastSession session=connectedCast();playbackPanel.setTitle(channel.name);showVideoPanel(true);if(session==null)playbackPanel.hideControls();status.setVisibility(View.GONE);hideFullscreenSystemBars();
   if(session!=null && session.isConnected() && session.getRemoteMediaClient()!=null) {
    video.setPlayer(null);
    playbackPanel.expectCastMedia(channel.url);

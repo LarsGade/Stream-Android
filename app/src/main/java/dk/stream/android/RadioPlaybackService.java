@@ -124,7 +124,7 @@ public final class RadioPlaybackService extends MediaLibraryService {
    public MediaNotification createNotification(MediaSession mediaSession,com.google.common.collect.ImmutableList<CommandButton> buttons,MediaNotification.ActionFactory factory,MediaNotification.Provider.Callback callback) {return new MediaNotification(2001,notification(mediaSession));}
    public boolean handleCustomCommand(MediaSession mediaSession,String action,android.os.Bundle extras) {return false;}
   });
-  carCatalog=new CarRadioCatalog(this);carCallback=new CarRadioCallback(carCatalog,()->onStartCommand(internalIntent(this,LIVE),0,0),()->onStartCommand(internalIntent(this,PREVIOUS),0,0),()->onStartCommand(internalIntent(this,NEXT),0,0),this::stopRadioPlayback);
+  carCatalog=new CarRadioCatalog(this);carCallback=new CarRadioCallback(carCatalog,()->onStartCommand(internalIntent(this,LIVE),0,0),()->onStartCommand(internalIntent(this,PREVIOUS),0,0),()->onStartCommand(internalIntent(this,NEXT),0,0),this::dismissRadioPlayback);
   carCallback.setPlaybackBridge(RadioPlaybackService::phonePlaybackChanged,this::useOwnPlayer);
   session=new MediaLibrarySession.Builder(this,sessionPlayer,carCallback).setId("stream-radio").setCustomLayout(CarRadioCallback.transportButtons()).setMediaButtonPreferences(CarRadioCallback.transportButtons()).setSessionActivity(PlaybackNotices.open(this,0)).build();
   addSession(session);
@@ -337,10 +337,7 @@ public final class RadioPlaybackService extends MediaLibraryService {
    },androidx.core.content.ContextCompat.getMainExecutor(this));return START_NOT_STICKY;
   }
   if(STOP.equals(action)) {
-   LocalMedia file=selectedFile();
-   if(file!=null)ParkedPlayback.clearIfSelected(this,file.uri);
-   else if(current!=null)ParkedPlayback.clearIfSelected(this,current.id);
-   stopRadioPlayback();
+   dismissRadioPlayback();
    return START_NOT_STICKY;
   }
   if(LIVE.equals(action)) {
@@ -405,6 +402,12 @@ public final class RadioPlaybackService extends MediaLibraryService {
   return true;
  }
  static void dismissPlayback(){if(active!=null)active.stopRadioPlayback();}
+ private void dismissRadioPlayback(){
+  LocalMedia file=selectedFile();
+  if(file!=null)ParkedPlayback.clearIfSelected(this,file.uri);
+  else if(current!=null)ParkedPlayback.clearIfSelected(this,current.id);
+  stopRadioPlayback();
+ }
  private void stopRadioPlayback(){
   recovery.pause();artworkGeneration++;current=null;error="";behindLive=false;sessionPlayer.stop();player.clearMediaItems();
   androidx.core.app.ServiceCompat.stopForeground(this,androidx.core.app.ServiceCompat.STOP_FOREGROUND_REMOVE);((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).cancel(2001);RadioWidgetProvider.refresh(this);stopSelf();

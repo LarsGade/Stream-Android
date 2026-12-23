@@ -145,6 +145,40 @@ public class MainActivityTest {
   }finally{ParkedPlayback.clear(activity);}
  }
 
+ @Test public void latestCardSurvivesServiceLossWithoutActivityClose(){
+  var service=Robolectric.buildService(LocalAudioService.class).create();
+  var first=new LocalMedia("content://test/first","First.mp3","audio/mpeg",false).asPodcast();
+  var second=new LocalMedia("content://test/second","Second.mp3","audio/mpeg",false).asPodcast();
+  try{
+   LocalAudioService.player().setMediaItems(List.of(LocalAudioService.item(first),LocalAudioService.item(second)));
+   assertTrue(ParkedPlayback.matchesFile(activity,first.uri));
+   LocalAudioService.player().seekToNextMediaItem();
+   assertTrue(ParkedPlayback.matchesFile(activity,second.uri));
+  }finally{service.destroy();}
+  try{
+   RadioBar card=ReflectionHelpers.getField(activity,"miniBar");
+   card.refresh();
+   assertEquals(View.VISIBLE,card.getVisibility());
+   assertEquals("Second",ReflectionHelpers.<android.widget.TextView>getField(card,"name").getText().toString());
+  }finally{ParkedPlayback.clear(activity);}
+ }
+
+ @Test public void stalePreparationCannotReplaceNewRadioSelection(){
+  var episode=new LocalMedia("content://test/previous","Previous.mp3","audio/mpeg",false).asPodcast();
+  LastAudio.file(activity,episode);
+  var prepare=LocalAudioService.prepareParkedIntent(activity,ParkedPlayback.read(activity),List.of(episode));
+  var radio=new RadioStation("new","New","https://example.org/new","");
+  LastAudio.radio(activity,radio);
+  var service=Robolectric.buildService(LocalAudioService.class).create();
+  try{
+   service.get().onStartCommand(prepare,0,1);
+   assertNull(LocalAudioService.current());
+   assertEquals(radio.id,ParkedPlayback.read(activity).radio.id);
+   ParkedPlayback.clear(activity);
+   assertNull(ParkedPlayback.read(activity));
+  }finally{service.destroy();ParkedPlayback.clear(activity);}
+ }
+
  @Test public void closingWhileAudioPlaysKeepsTheCardSelectionAndPosition(){
   ParkedPlayback.clear(activity);
   var service=Robolectric.buildService(LocalAudioService.class).create();

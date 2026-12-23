@@ -41,13 +41,36 @@ final class ParkedPlayback {
   if(saved==null&&video!=null&&resumable(videoPlayer)){
    saved=new ParkedPlayback(null,null,video,video.kind==Playlist.Kind.TV?0:videoPlayer.getCurrentPosition(),video.kind==Playlist.Kind.TV?0:videoPlayer.getDuration());
   }
-  if(saved!=null)try{preferences(context).edit().putString(KEY,saved.json(false).toString()).commit();}catch(Exception ignored){}
+  if(saved!=null)saved.store(context,true);
+ }
+
+ private void store(Context context,boolean closing){
+  try{
+   String data=json(false).toString();
+   SharedPreferences prefs=preferences(context);
+   if(!closing&&data.equals(prefs.getString(KEY,null)))return;
+   var edit=prefs.edit().putString(KEY,data);
+   if(closing)edit.commit();else edit.apply();
+  }catch(Exception failure){
+   android.util.Log.w("StreamPlayback","Cannot save playback card",failure);
+  }
  }
 
  static void selectRadio(Context context,RadioStation station){
-  var selection=new ParkedPlayback(station,null,null,0,0);
-  try{preferences(context).edit().putString(KEY,selection.json(false).toString()).apply();}
-  catch(Exception ignored){}
+  new ParkedPlayback(station,null,null,0,0).store(context,false);
+ }
+
+ static void selectFile(Context context,LocalMedia file,long position){
+  if(!file.image()&&!file.folder)new ParkedPlayback(null,file,null,position,0).store(context,false);
+ }
+
+ static void selectVideo(Context context,Playlist.Channel channel,long position){
+  new ParkedPlayback(null,null,channel,channel.kind==Playlist.Kind.TV?0:position,0).store(context,false);
+ }
+
+ static boolean matchesFile(Context context,String uri){
+  ParkedPlayback saved=read(context);
+  return saved!=null&&saved.file!=null&&saved.file.uri.equals(uri);
  }
 
  private static ParkedPlayback file(LocalMedia file,Player player){

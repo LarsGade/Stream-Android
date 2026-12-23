@@ -92,8 +92,11 @@ public final class LocalAudioService extends MediaSessionService {
     if(extras!=null)current=current.withPodcastCover(extras.getString("podcastCoverKey","")).withHistoryDisabled(extras.getBoolean("history_disabled"));
     SystemPlaybackControls.updatePrevious(session,current.audio());
     RecentPlayback.rememberFileQueue(LocalAudioService.this,current,queue);
-    if(current.audio())LastAudio.file(LocalAudioService.this,current);
-    else ParkedPlayback.clear(LocalAudioService.this);musicArtworkGeneration++;loadMusicArtwork(current);
+    if(current.audio()){
+     if(!preparingParked||!ParkedPlayback.matchesFile(LocalAudioService.this,current.uri))
+      LastAudio.file(LocalAudioService.this,current);
+    }else ParkedPlayback.selectFile(LocalAudioService.this,current,player.getCurrentPosition());
+    musicArtworkGeneration++;loadMusicArtwork(current);
     session.setSessionActivity(PlaybackNotices.open(LocalAudioService.this,30));changed();
    }
    @Override public void onEvents(Player source,Player.Events events) {boolean audio=current!=null&&current.audio();if(audio)SystemPlaybackControls.updateAudio(session,SystemPlaybackControls.seekButtons(player),true,true);else SystemPlaybackControls.updateVideo(session,SystemPlaybackControls.seekButtons(player));changed();}
@@ -170,7 +173,7 @@ public final class LocalAudioService extends MediaSessionService {
   else if(NEXT.equals(intent.getAction())){if(player.hasNextMediaItem())player.seekToNextMediaItem();}
   else if(PLAY.equals(intent.getAction())) {
    boolean prepareOnly=intent.getBooleanExtra("prepareParked",false);
-   if(prepareOnly&&(current!=null||CastPlayback.connected(this)||RadioPlaybackService.selectedStation()!=null
+   if(prepareOnly&&(!ParkedPlayback.matchesFile(this,intent.getStringExtra("uri"))||current!=null||CastPlayback.connected(this)||RadioPlaybackService.selectedStation()!=null
      ||RadioPlaybackService.selectedFile()!=null||!Objects.equals(pendingToken,intent.getStringExtra("queue")))){
     if(current==null)stopSelf(startId);
     return START_NOT_STICKY;
