@@ -7,6 +7,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 final class StreamWidgetLayout {
+ static final int RADIO=4;
  enum Kind {
   STATION(1,R.string.stream_widget_station), PLAYER(2,R.string.stream_widget_player),
   QUEUE(4,R.string.stream_widget_queue), PAGE(2,R.string.stream_widget_page);
@@ -72,6 +73,21 @@ final class StreamWidgetLayout {
    String kind=value.getString("kind");
    result.put(cell,new Tile("CARD".equals(kind)?Kind.QUEUE:Kind.valueOf(kind),value.getString("page"),ids));
   }
+  // Older widgets allowed independent tiles in the second row.
+  var ids=new java.util.LinkedHashSet<String>();
+  for(int cell=RADIO;cell<8;cell++){
+   Tile old=result.at(cell);
+   if(old==null)continue;
+   result.remove(cell);
+   ids.addAll(old.stations);
+   if(old.kind==Kind.PAGE){
+    for(int top=0;top<RADIO;top++)if(result.at(top)==null&&result.fits(top,old.kind)){
+     result.put(top,old);
+     break;
+    }
+   }
+  }
+  if(!ids.isEmpty())result.put(RADIO,new Tile(Kind.QUEUE,"",new ArrayList<>(ids)));
   return result;
  }
 }

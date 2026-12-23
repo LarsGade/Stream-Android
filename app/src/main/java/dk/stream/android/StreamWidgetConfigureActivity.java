@@ -21,6 +21,7 @@ public final class StreamWidgetConfigureActivity extends AppCompatActivity {
  private Library library;
  private StreamWidgetLayout layout;
  private LinearLayout grid;
+ private android.widget.CheckBox border;
 
  @Override public void onCreate(Bundle state){
   super.onCreate(state);
@@ -57,36 +58,55 @@ public final class StreamWidgetConfigureActivity extends AppCompatActivity {
   grid=new LinearLayout(this);
   grid.setOrientation(LinearLayout.VERTICAL);
   content.addView(grid,new LinearLayout.LayoutParams(-1,-2));
+  border=new android.widget.CheckBox(this);
+  border.setText(R.string.stream_widget_border);
+  border.setChecked(state==null?StreamWidgetProvider.showBorder(this,widget):state.getBoolean("border",true));
+  content.addView(border);
   Button save=new Button(this);
   save.setText(R.string.save);
   save.setOnClickListener(view->save());
   content.addView(save,new LinearLayout.LayoutParams(-1,-2));
   render();
   int cell=getIntent().getIntExtra(StreamWidgetProvider.CELL,-1);
-  if(state==null&&layout.fits(cell,StreamWidgetLayout.Kind.STATION))chooseType(cell);
+  if(state==null&&cell==StreamWidgetLayout.RADIO)chooseRadio();
+  else if(state==null&&cell<StreamWidgetLayout.RADIO&&layout.fits(cell,StreamWidgetLayout.Kind.STATION))chooseType(cell);
  }
 
  private void render(){
   grid.removeAllViews();
-  for(int y=0;y<2;y++){
-   LinearLayout row=new LinearLayout(this);
-   grid.addView(row,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(88)));
-   for(int x=0;x<4;){
-    int cell=y*4+x;
-    StreamWidgetLayout.Tile tile=layout.at(cell);
-    int span=tile==null?1:tile.kind.width;
-    Button button=new Button(this);
-    button.setAllCaps(false);
-    button.setTextSize(13);
-    button.setPadding(dp(2),0,dp(2),0);
-    button.setGravity(Gravity.CENTER);
-    button.setText(tile==null?"+":summary(tile));
-    if(tile==null)button.setContentDescription(getString(R.string.stream_widget_add));
-    button.setOnClickListener(view->chooseType(cell));
-    row.addView(button,new LinearLayout.LayoutParams(0,-1,span));
-    x+=span;
-   }
+  LinearLayout row=new LinearLayout(this);
+  grid.addView(row,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(88)));
+  for(int x=0;x<StreamWidgetLayout.RADIO;){
+   int cell=x;
+   StreamWidgetLayout.Tile tile=layout.at(cell);
+   int span=tile==null?1:tile.kind.width;
+   Button button=new Button(this);
+   button.setAllCaps(false);
+   button.setTextSize(13);
+   button.setPadding(dp(2),0,dp(2),0);
+   button.setGravity(Gravity.CENTER);
+   button.setText(tile==null?"+":summary(tile));
+   if(tile==null)button.setContentDescription(getString(R.string.stream_widget_add));
+   button.setOnClickListener(view->chooseType(cell));
+   row.addView(button,new LinearLayout.LayoutParams(0,-1,span));
+   x+=span;
   }
+  Button radio=new Button(this);
+  radio.setAllCaps(false);
+  List<String> names=new ArrayList<>();
+  for(RadioStation station:selectedStations())names.add(station.displayName());
+  radio.setText(getString(R.string.radio_widget_queue_choose)+(names.isEmpty()?"":"\n"+android.text.TextUtils.join(", ",names)));
+  radio.setOnClickListener(view->chooseRadio());
+  grid.addView(radio,new LinearLayout.LayoutParams(-1,-2));
+ }
+
+ private List<RadioStation> selectedStations(){
+  var queue=layout.at(StreamWidgetLayout.RADIO);
+  return queue==null?Collections.emptyList():RadioWidgetQueue.available(library.radioFavorites,queue.stations);
+ }
+
+ private void chooseRadio(){
+  chooseContent(StreamWidgetLayout.RADIO,StreamWidgetLayout.Kind.QUEUE);
  }
 
  private String summary(StreamWidgetLayout.Tile tile){
@@ -155,7 +175,8 @@ public final class StreamWidgetConfigureActivity extends AppCompatActivity {
 
  private void save(){
   try{
-   if(!StreamWidgetProvider.owns(this,widget)||!StreamWidgetProvider.save(this,widget,layout))return;
+   if(selectedStations().isEmpty()){chooseRadio();return;}
+   if(!StreamWidgetProvider.owns(this,widget)||!StreamWidgetProvider.save(this,widget,layout,border.isChecked()))return;
    StreamWidgetProvider.update(this,AppWidgetManager.getInstance(this),widget);
    setResult(RESULT_OK,new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,widget));
    finish();
@@ -164,6 +185,7 @@ public final class StreamWidgetConfigureActivity extends AppCompatActivity {
 
  @Override protected void onSaveInstanceState(Bundle state){
   super.onSaveInstanceState(state);
+  if(border!=null)state.putBoolean("border",border.isChecked());
   if(layout!=null)try{state.putString("layout",layout.json());}catch(org.json.JSONException ignored){}
  }
  private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}

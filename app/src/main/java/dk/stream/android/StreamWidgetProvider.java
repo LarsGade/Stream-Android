@@ -44,9 +44,11 @@ public final class StreamWidgetProvider extends AppWidgetProvider {
   catch(Exception invalid){return new StreamWidgetLayout();}
  }
 
- static boolean save(Context context,int id,StreamWidgetLayout layout)throws Exception{
+ static boolean showBorder(Context context,int id){return prefs(context).getBoolean("border_"+id,true);}
+
+ static boolean save(Context context,int id,StreamWidgetLayout layout,boolean border)throws Exception{
   SharedPreferences store=prefs(context);
-  SharedPreferences.Editor edit=store.edit().putString("layout_"+id,layout.json());
+  SharedPreferences.Editor edit=store.edit().putBoolean("border_"+id,border).putString("layout_"+id,layout.json());
   for(int i=0;i<8;i++){
    StreamWidgetLayout.Tile tile=layout.at(i);
    String key=selectionKey(id,i);
@@ -97,19 +99,26 @@ public final class StreamWidgetProvider extends AppWidgetProvider {
  static RemoteViews views(Context context,int id,StreamWidgetLayout layout,Library library){
   String pkg=context.getPackageName();
   RemoteViews result=new RemoteViews(pkg,R.layout.stream_widget);
-  int[] rows={R.id.stream_widget_top,R.id.stream_widget_bottom};
-  for(int row=0;row<2;row++){
-   result.removeAllViews(rows[row]);
-   boolean pairedPages=isPage(layout.at(row*4))&&isPage(layout.at(row*4+2));
-   for(int cell=row*4;cell<(row+1)*4;){
-    StreamWidgetLayout.Tile tile=layout.at(cell);
-    int width=tile==null?1:tile.kind.width;
-    RemoteViews frame=new RemoteViews(pkg,FRAMES[width]);
-    frame.addView(R.id.stream_widget_cell,render(context,id,cell,tile,library,pairedPages));
-    result.addView(rows[row],frame);
-    cell+=width;
-   }
+  result.removeAllViews(R.id.stream_widget_top);
+  boolean pairedPages=isPage(layout.at(0))&&isPage(layout.at(2));
+  for(int cell=0;cell<StreamWidgetLayout.RADIO;){
+   StreamWidgetLayout.Tile tile=layout.at(cell);
+   int width=tile==null?1:tile.kind.width;
+   RemoteViews frame=new RemoteViews(pkg,FRAMES[width]);
+   frame.addView(R.id.stream_widget_cell,render(context,id,cell,tile,library,pairedPages));
+   result.addView(R.id.stream_widget_top,frame);
+   cell+=width;
   }
+  int cell=StreamWidgetLayout.RADIO;
+  var queue=layout.at(cell);
+  List<RadioStation> stations=queue==null?java.util.Collections.emptyList():RadioWidgetQueue.available(library.radioFavorites,queue.stations);
+  RadioStation station=currentStation(context,stations,selectionKey(id,cell));
+  PendingIntent toggle=station==null?configure(context,id,cell):radio(context,id,cell,TOGGLE);
+  RemoteViews card=RadioQueueWidgetProvider.embedded(context,id,station,station==null?null:logo(context,station,true),
+   stations.size(),showBorder(context,id),toggle,stations.size()>1?radio(context,id,cell,PREVIOUS):null,
+   stations.size()>1?radio(context,id,cell,NEXT):null);
+  result.removeAllViews(R.id.stream_widget_bottom);
+  result.addView(R.id.stream_widget_bottom,card);
   return result;
  }
 
@@ -139,7 +148,7 @@ public final class StreamWidgetProvider extends AppWidgetProvider {
   int resource=tile.kind==StreamWidgetLayout.Kind.QUEUE?R.layout.stream_widget_queue
    :tile.kind==StreamWidgetLayout.Kind.PLAYER?R.layout.stream_widget_player:R.layout.stream_widget_station;
   RemoteViews view=new RemoteViews(context.getPackageName(),resource);
-  Bitmap logo=logo(context,station);
+  Bitmap logo=logo(context,station,false);
   if(logo!=null)view.setImageViewBitmap(R.id.widget_logo,logo);
   boolean playing=RadioPlaybackService.widgetPlaying(context,station.id);
   if(tile.kind==StreamWidgetLayout.Kind.QUEUE)
@@ -167,11 +176,15 @@ public final class StreamWidgetProvider extends AppWidgetProvider {
 
  private static RemoteViews empty(Context context,int id,int cell){
   RemoteViews view=new RemoteViews(context.getPackageName(),R.layout.stream_widget_empty);
+  view.setOnClickPendingIntent(R.id.stream_widget_add,configure(context,id,cell));
+  return view;
+ }
+
+ private static PendingIntent configure(Context context,int id,int cell){
   Intent edit=new Intent(context,StreamWidgetConfigureActivity.class)
    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra(CELL,cell)
    .setData(Uri.parse("stream://composite/config/"+id+"/"+cell));
-  view.setOnClickPendingIntent(R.id.stream_widget_add,PendingIntent.getActivity(context,id,edit,flags()));
-  return view;
+  return PendingIntent.getActivity(context,id,edit,flags());
  }
 
  private static PendingIntent radio(Context context,int id,int cell,String action){
@@ -184,18 +197,18 @@ public final class StreamWidgetProvider extends AppWidgetProvider {
 
  private static int flags(){return PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE;}
 
- private static Bitmap logo(Context context,RadioStation station){
-  String key=station.id+"|"+station.name+"|"+station.alias+"|"+station.logo;
+ private static Bitmap logo(Context context,RadioStation station,boolean fullCard){
+  String key=fullCard+"|"+station.id+"|"+station.name+"|"+station.alias+"|"+station.logo;
   Bitmap cached=images.get(key);
   Long retry=retryAfter.get(key);
   if(cached!=null||loading.containsKey(key)||retry!=null&&retry>android.os.SystemClock.elapsedRealtime())return cached;
   Object model=PlaybackArtwork.radioModel(context,station);
   if(model==null)return null;
   Context app=context.getApplicationContext();
-  int pixels=Math.min(160,context.getResources().getDimensionPixelSize(R.dimen.widget_tile_logo_size));
+  int pixels=fullCard?Math.min(384,Math.round(96*context.getResources().getDisplayMetrics().density)):Math.min(160,context.getResources().getDimensionPixelSize(R.dimen.widget_tile_logo_size));
   CustomTarget<Bitmap> target=new CustomTarget<Bitmap>(pixels,pixels){
    @Override public void onResourceReady(Bitmap image,Transition<? super Bitmap> transition){
-    Bitmap copy=withoutTransparentEdges(image);
+    Bitmap copy=fullCard?image.copy(Bitmap.Config.ARGB_8888,false):withoutTransparentEdges(image);
     if(copy!=null){images.put(key,copy);retryAfter.remove(key);refresh(app);}
     else retryAfter.put(key,android.os.SystemClock.elapsedRealtime()+60000);
     finish();
@@ -243,6 +256,7 @@ public final class StreamWidgetProvider extends AppWidgetProvider {
   SharedPreferences.Editor edit=store.edit();
   for(int id:oldIds)remove(edit,id);
   for(int i=0;i<Math.min(oldIds.length,newIds.length);i++){
+   edit.putBoolean("border_"+newIds[i],store.getBoolean("border_"+oldIds[i],true));
    String layout=store.getString("layout_"+oldIds[i],null);
    if(layout!=null)edit.putString("layout_"+newIds[i],layout);
    for(int cell=0;cell<8;cell++){

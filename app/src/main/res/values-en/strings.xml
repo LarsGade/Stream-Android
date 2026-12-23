@@ -182,9 +182,9 @@
  <string name="podcast_api_invalid">Enter a valid HTTP or HTTPS address.</string>
  <string name="podcast_search_incomplete">Some episodes could not be loaded.</string>
  <string name="podcast_episodes">Episodes</string>
- <string name="stream_widget">Stream 4×2</string>
- <string name="stream_widget_description">Combine radio players and shortcuts across eight cells</string>
- <string name="stream_widget_edit_hint">Tap a cell to add, change, or remove a tile.</string>
+ <string name="stream_widget">Stream 4×3</string>
+ <string name="stream_widget_description">Four customizable slots above a radio player with your favorites</string>
+ <string name="stream_widget_edit_hint">Choose the top row tiles and select favorite stations for the player below.</string>
  <string name="stream_widget_add">Choose a widget tile</string>
  <string name="stream_widget_remove">Remove tile</string>
  <string name="stream_widget_station">Radio station 1×1</string>

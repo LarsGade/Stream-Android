@@ -156,9 +156,9 @@
  <string name="podcast_api_invalid">Indtast en gyldig HTTP- eller HTTPS-adresse.</string>
  <string name="podcast_search_incomplete">Nogle afsnit kunne ikke hentes.</string>
  <string name="podcast_episodes">Episoder</string>
- <string name="stream_widget">Stream 4×2</string>
- <string name="stream_widget_description">Sammensæt radioafspillere og genveje på otte pladser</string>
- <string name="stream_widget_edit_hint">Tryk på en plads for at tilføje, ændre eller fjerne et felt.</string>
+ <string name="stream_widget">Stream 4×3</string>
+ <string name="stream_widget_description">Fire valgfrie pladser over radioafspilleren med dine favoritter</string>
+ <string name="stream_widget_edit_hint">Vælg felter i øverste række og radiofavoritter til afspilleren nedenunder.</string>
  <string name="stream_widget_add">Vælg widgetfelt</string>
  <string name="stream_widget_remove">Fjern felt</string>
  <string name="stream_widget_station">Radiostation 1×1</string>

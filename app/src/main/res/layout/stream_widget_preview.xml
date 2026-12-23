@@ -1,9 +1,9 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
-    android:background="@drawable/radio_widget_wide_background"
-    android:paddingStart="@dimen/stream_widget_side_padding" android:paddingEnd="@dimen/stream_widget_side_padding">
+    android:background="@drawable/radio_widget_wide_background">
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"
-        android:layout_weight="1" android:orientation="horizontal">
+        android:layout_weight="1" android:orientation="horizontal"
+        android:paddingStart="@dimen/stream_widget_side_padding" android:paddingEnd="@dimen/stream_widget_side_padding">
         <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
             <TextView android:layout_width="56dp" android:layout_height="56dp"
             android:background="@drawable/widget_preview_circle" android:gravity="center"
@@ -29,28 +29,6 @@
             android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
         </FrameLayout>
     </LinearLayout>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"
-        android:layout_weight="1" android:orientation="horizontal">
-        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
-            <TextView android:layout_width="56dp" android:layout_height="56dp"
-            android:background="@drawable/widget_preview_circle" android:gravity="center"
-            android:layout_gravity="center" android:text="@string/radio"
-            android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
-        </FrameLayout>
-        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
-            <ImageView android:layout_width="@dimen/widget_tile_transport_size"
-                android:layout_height="@dimen/widget_tile_transport_size" android:layout_gravity="center"
-                android:tint="@android:color/white" android:src="@drawable/ic_widget_previous" android:contentDescription="@null" />
-        </FrameLayout>
-        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
-            <ImageView android:layout_width="@dimen/widget_queue_play_size"
-                android:layout_height="@dimen/widget_queue_play_size" android:layout_gravity="center"
-                android:background="@drawable/widget_queue_play_background" android:padding="@dimen/widget_tile_play_padding" android:tint="@android:color/black" android:src="@drawable/ic_primary_play" android:contentDescription="@null" />
-        </FrameLayout>
-        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
-            <ImageView android:layout_width="@dimen/widget_tile_transport_size"
-                android:layout_height="@dimen/widget_tile_transport_size" android:layout_gravity="center"
-                android:tint="@android:color/white" android:src="@drawable/ic_widget_next" android:contentDescription="@null" />
-        </FrameLayout>
-    </LinearLayout>
+    <include layout="@layout/radio_widget_queue" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="2" />
 </LinearLayout>

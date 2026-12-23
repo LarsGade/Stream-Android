@@ -71,30 +71,42 @@ public final class RadioQueueWidgetProvider extends AppWidgetProvider {
   return views(context,id,station,image,count,playing?RadioWidgetProgramme.currentTitle(context,station):"",playing);
  }
  private static RemoteViews views(Context context,int id,RadioStation station,Bitmap image,int count,String title,boolean playing){
+  PendingIntent toggle,previous=null,next=null;if(station==null){Intent configure=new Intent(context,RadioQueueWidgetConfigureActivity.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).setData(Uri.parse("stream://radio-queue/config/"+id));toggle=PendingIntent.getActivity(context,id,configure,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}else{toggle=command(context,id,RadioPlaybackService.QUEUE_WIDGET_TOGGLE);if(count>1){previous=command(context,id,RadioPlaybackService.QUEUE_WIDGET_PREVIOUS);next=command(context,id,RadioPlaybackService.QUEUE_WIDGET_NEXT);}}
+  return card(context,id,station,image,count,title,playing,false,RadioQueueWidgetPreferences.showBorder(context,id),toggle,previous,next);
+ }
+
+ static RemoteViews embedded(Context context,int id,RadioStation station,Bitmap image,int count,boolean border,
+   PendingIntent toggle,PendingIntent previous,PendingIntent next){
+  boolean playing=station!=null&&RadioPlaybackService.widgetPlaying(context,station.id);
+  String title=playing?RadioWidgetProgramme.currentTitle(context,station):"";
+  return card(context,id,station,image,count,title,playing,true,border,toggle,previous,next);
+ }
+
+ private static RemoteViews card(Context context,int id,RadioStation station,Bitmap image,int count,String title,
+   boolean playing,boolean embedded,boolean border,PendingIntent toggle,PendingIntent previous,PendingIntent next){
   RemoteViews views=new RemoteViews(context.getPackageName(),R.layout.radio_widget_queue);
   views.setImageViewResource(R.id.widget_logo,R.drawable.ic_channel);
   if(image!=null)views.setImageViewBitmap(R.id.widget_logo,image);
   views.setContentDescription(R.id.widget_logo,station==null
    ?context.getString(R.string.radio_widget_queue_choose):station.displayName());
   bindPlayButton(context,views,playing);
-  views.setInt(R.id.widget_root,"setBackgroundResource",RadioQueueWidgetPreferences.showBorder(context,id)
+  views.setInt(R.id.widget_root,"setBackgroundResource",border
    ?R.drawable.radio_queue_bordered_background:R.drawable.radio_queue_background);
   views.setTextViewText(R.id.widget_station_name,station==null
    ?context.getString(R.string.radio_widget_queue_choose):station.displayName());
-  float scale=applyCardSize(context,views,id);
+  float scale=applyCardSize(context,views,id,embedded);
   RadioWidgetProgramme.bind(context,views,id,title,true,scale);
-  PendingIntent toggle,previous=null,next=null;if(station==null){Intent configure=new Intent(context,RadioQueueWidgetConfigureActivity.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).setData(Uri.parse("stream://radio-queue/config/"+id));toggle=PendingIntent.getActivity(context,id,configure,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}else{toggle=command(context,id,RadioPlaybackService.QUEUE_WIDGET_TOGGLE);if(count>1){previous=command(context,id,RadioPlaybackService.QUEUE_WIDGET_PREVIOUS);next=command(context,id,RadioPlaybackService.QUEUE_WIDGET_NEXT);}}
   views.setOnClickPendingIntent(R.id.widget_root,toggle);views.setOnClickPendingIntent(R.id.widget_logo,toggle);views.setOnClickPendingIntent(R.id.widget_play,toggle);views.setOnClickPendingIntent(R.id.widget_play_area,toggle);views.setOnClickPendingIntent(R.id.widget_previous,previous);views.setOnClickPendingIntent(R.id.widget_previous_area,previous);views.setOnClickPendingIntent(R.id.widget_next,next);views.setOnClickPendingIntent(R.id.widget_next_area,next);views.setBoolean(R.id.widget_previous_area,"setEnabled",count>1);views.setBoolean(R.id.widget_next_area,"setEnabled",count>1);views.setInt(R.id.widget_previous,"setImageAlpha",count>1?255:90);views.setInt(R.id.widget_next,"setImageAlpha",count>1?255:90);return views;
  }
  private static void bindPlayButton(Context context,RemoteViews views,boolean playing){
   views.setImageViewResource(R.id.widget_play,playing?R.drawable.ic_primary_pause:R.drawable.ic_primary_play);
   views.setContentDescription(R.id.widget_play,context.getString(playing?R.string.pause_action:R.string.play_action));
  }
- private static float applyCardSize(Context context,RemoteViews views,int id){
+ private static float applyCardSize(Context context,RemoteViews views,int id,boolean embedded){
   if(android.os.Build.VERSION.SDK_INT<31)return 1f;
   var options=AppWidgetManager.getInstance(context).getAppWidgetOptions(id);
-  float scale=cardScale(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
-   options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT));
+  int height=options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT);
+  float scale=cardScale(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),embedded?Math.round(height*2f/3):height);
   int dp=android.util.TypedValue.COMPLEX_UNIT_DIP;
   views.setViewLayoutHeight(R.id.widget_radio_info,64*scale,dp);
   views.setViewLayoutWidth(R.id.widget_logo,57.6f*scale,dp);

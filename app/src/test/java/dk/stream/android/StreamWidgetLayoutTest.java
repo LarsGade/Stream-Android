@@ -67,16 +67,60 @@ public class StreamWidgetLayoutTest {
   var widget=StreamWidgetProvider.views(context,42,restored,new Library())
    .apply(context,new FrameLayout(context));
   int margin=context.getResources().getDimensionPixelSize(R.dimen.stream_widget_side_padding);
-  assertEquals(margin,widget.getPaddingLeft());
-  assertEquals(margin,widget.getPaddingRight());
+
   LinearLayout top=widget.findViewById(R.id.stream_widget_top);
   LinearLayout bottom=widget.findViewById(R.id.stream_widget_bottom);
+  assertEquals(margin,top.getPaddingLeft());
+  assertEquals(margin,top.getPaddingRight());
   assertEquals(3,top.getChildCount());
   assertEquals(1,bottom.getChildCount());
   assertEquals(2f,((LinearLayout.LayoutParams)top.getChildAt(0).getLayoutParams()).weight,0f);
   assertEquals(1f,((LinearLayout.LayoutParams)top.getChildAt(1).getLayoutParams()).weight,0f);
-  assertEquals(4f,((LinearLayout.LayoutParams)bottom.getChildAt(0).getLayoutParams()).weight,0f);
+  assertEquals(2f,((LinearLayout.LayoutParams)bottom.getLayoutParams()).weight,0f);
+  assertNotNull(bottom.findViewById(R.id.widget_station_name));
   assertNotNull(top.getChildAt(0).findViewById(R.id.page_widget_name));
+ }
+ @Test public void lowerTwoRowsMatchStandaloneRadioPlayer()throws Exception{
+  var context=RuntimeEnvironment.getApplication();
+  var layout=new StreamWidgetLayout();
+  var library=new Library();
+  var station=new RadioStation("p1","P1","https://example.com/p1","");
+  library.addRadio(station);
+  layout.put(4,new StreamWidgetLayout.Tile(StreamWidgetLayout.Kind.QUEUE,"",java.util.List.of("p1")));
+  var composite=StreamWidgetProvider.views(context,21,layout,library).apply(context,new FrameLayout(context));
+  var standalone=RadioQueueWidgetProvider.views(context,22,station,null,1).apply(context,new FrameLayout(context));
+  int exact=android.view.View.MeasureSpec.EXACTLY;
+  int width=android.view.View.MeasureSpec.makeMeasureSpec(360,exact);
+  composite.measure(width,android.view.View.MeasureSpec.makeMeasureSpec(240,exact));
+  standalone.measure(width,android.view.View.MeasureSpec.makeMeasureSpec(160,exact));
+  composite.layout(0,0,360,240);
+  standalone.layout(0,0,360,160);
+  android.view.View bottom=composite.findViewById(R.id.stream_widget_bottom);
+  assertEquals(80,bottom.getTop());
+  assertEquals(160,bottom.getHeight());
+  assertEquals("P1",((android.widget.TextView)bottom.findViewById(R.id.widget_station_name)).getText().toString());
+  for(int id:new int[]{R.id.widget_logo,R.id.widget_station_name,R.id.widget_previous,R.id.widget_play,R.id.widget_next}){
+   android.view.View a=standalone.findViewById(id),b=bottom.findViewById(id);
+   assertEquals(a.getWidth(),b.getWidth());
+   assertEquals(a.getHeight(),b.getHeight());
+   var first=new android.graphics.Rect();
+   var second=new android.graphics.Rect();
+   a.getDrawingRect(first);b.getDrawingRect(second);
+   ((android.view.ViewGroup)standalone).offsetDescendantRectToMyCoords(a,first);
+   ((android.view.ViewGroup)bottom).offsetDescendantRectToMyCoords(b,second);
+   assertEquals(first,second);
+  }
+ }
+ @Test public void legacyBottomTilesBecomeOneQueueWithoutLosingTopShortcuts()throws Exception{
+  var layout=new StreamWidgetLayout();
+  layout.put(0,new StreamWidgetLayout.Tile(StreamWidgetLayout.Kind.PAGE,"Podcast",Collections.emptyList()));
+  layout.put(4,new StreamWidgetLayout.Tile(StreamWidgetLayout.Kind.PLAYER,"",java.util.List.of("p1")));
+  layout.put(6,new StreamWidgetLayout.Tile(StreamWidgetLayout.Kind.STATION,"",java.util.List.of("p2")));
+  var restored=StreamWidgetLayout.read(layout.json());
+  assertEquals("Podcast",restored.at(0).page);
+  assertEquals(StreamWidgetLayout.Kind.QUEUE,restored.at(4).kind);
+  assertEquals(java.util.List.of("p1","p2"),restored.at(4).stations);
+  assertNull(restored.at(6));
  }
  @Test public void logosShareTheSameSizeAndLeadingEdge(){
   var context=RuntimeEnvironment.getApplication();
