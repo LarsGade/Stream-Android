@@ -16,6 +16,8 @@ public class BackupPreferencesTest {
   state.get("recent_audio").put("podcast",new JSONArray().put(episodeJson).toString());
   state.get("recent_audio").put("queue_podcast",queue.toString());
   state.get("page_widgets").put("page_3","Podcast");
+  state.get("page_widgets").put("page_top_6","Musik");
+  state.get("page_widgets").put("page_bottom_6","Podcast");
   StreamWidgetLayout layout=new StreamWidgetLayout();
   layout.put(0,new StreamWidgetLayout.Tile(StreamWidgetLayout.Kind.PAGE,"Podcast",Collections.emptyList()));
   state.get("stream_composite_widgets").put("layout_4",layout.json());

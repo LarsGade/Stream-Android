@@ -281,4 +281,8 @@
  <string name="audio_only_status">Audio only</string>
  <string name="casting_audio_only_status">Casting audio only</string>
     <string name="widget_background">Show background</string>
+ <string name="page_pair_widget">Stream pages 2 × 2</string>
+ <string name="page_pair_widget_description">Open two selected home pages</string>
+ <string name="page_pair_widget_top">Top button</string>
+ <string name="page_pair_widget_bottom">Bottom button</string>
 </resources>

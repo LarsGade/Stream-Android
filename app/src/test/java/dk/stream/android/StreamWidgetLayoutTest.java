@@ -170,4 +170,22 @@ public class StreamWidgetLayoutTest {
   var shape=(android.graphics.drawable.GradientDrawable)bottom.getChildAt(0).getBackground();
   assertEquals(android.graphics.Color.TRANSPARENT,shape.getColor().getDefaultColor());
  }
+ @Test public void pairedButtonsOpenSeparatePagesAndRestoreTogether(){
+  var context=RuntimeEnvironment.getApplication();
+  assertTrue(PagePairWidgetProvider.save(context,90,"Musik","Podcast"));
+  WidgetBackground.save(context,90,false);
+  var provider=new PagePairWidgetProvider();
+  provider.onRestored(context,new int[]{90},new int[]{91});
+  var pair=PagePairWidgetProvider.views(context,91).apply(context,new FrameLayout(context));
+  for(int slot:new int[]{R.id.page_pair_top,R.id.page_pair_bottom}){
+   var row=pair.findViewById(slot).findViewById(R.id.page_widget_root);
+   assertEquals(0,row.getBackground().getAlpha());
+   assertTrue(row.performClick());
+   var opened=org.robolectric.Shadows.shadowOf(context).getNextStartedActivity();
+   assertEquals(slot==R.id.page_pair_top?"Musik":"Podcast",opened.getStringExtra(PageShortcut.EXTRA));
+  }
+  provider.onDeleted(context,new int[]{91});
+  assertEquals("",PagePairWidgetProvider.page(context,91,PagePairWidgetProvider.TOP));
+  assertEquals("",PagePairWidgetProvider.page(context,91,PagePairWidgetProvider.BOTTOM));
+ }
 }

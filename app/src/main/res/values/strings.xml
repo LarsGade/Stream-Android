@@ -256,4 +256,8 @@
  <string name="audio_only_status">Kun lyd</string>
  <string name="casting_audio_only_status">Casting kun med lyd</string>
     <string name="widget_background">Vis baggrund</string>
+ <string name="page_pair_widget">Stream sider 2 × 2</string>
+ <string name="page_pair_widget_description">Åbn to valgte sider fra forsiden</string>
+ <string name="page_pair_widget_top">Øverste knap</string>
+ <string name="page_pair_widget_bottom">Nederste knap</string>
 </resources>

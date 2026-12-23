@@ -28,7 +28,7 @@ final class BackupPreferences {
    RecentPlayback.validateBackup(key,(String)value);
   }
   else if(store.equals("page_widgets")){
-   if(!key.matches("page_[0-9]+")||!(value instanceof String)
+   if(!key.matches("page_(top_|bottom_)?[0-9]+")||!(value instanceof String)
      ||!PageShortcut.valid((String)value)&&!LocalMediaPage.retired((String)value))throw new JSONException("Invalid page widget");
   }
   else if(store.equals("stream_composite_widgets")){
