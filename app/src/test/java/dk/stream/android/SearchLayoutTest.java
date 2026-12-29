@@ -408,4 +408,17 @@ public class SearchLayoutTest {
   assertEquals(left,position[0]);
   assertEquals(right,position[0]+view.getWidth());
  }
+ @Test public void tappingActivePodcastFavoritesReturnsToRoot(){
+  var intent=new android.content.Intent(RuntimeEnvironment.getApplication(),DrPodcastsActivity.class).putExtra("startupFavorites",true);
+  try(var controller=Robolectric.buildActivity(DrPodcastsActivity.class,intent).setup()){
+   var activity=controller.get();
+   FavoriteViewSwitch tabs=ReflectionHelpers.getField(activity,"tabs");
+   java.util.ArrayDeque<LocalMedia> folders=ReflectionHelpers.getField(activity,"folders");
+   folders.add(new LocalMedia("content://test/podcasts","Episodes","",true));
+   assertTrue(tabs.favoritesSelected());
+   tabs.getChildAt(2).performClick();
+   assertTrue(folders.isEmpty());
+   assertTrue(tabs.favoritesSelected());
+  }
+ }
 }

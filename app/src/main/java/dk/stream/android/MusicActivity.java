@@ -39,6 +39,7 @@ public final class MusicActivity extends VideoBrowseActivity {
   favoriteTab=new FavoriteViewSwitch(this,selected->{
    playingRowScroll.enter();
    if(selected){
+    if(favorites)searchBox.setTextSilently("");
     showFavorites();
    }else{
     leaveFavorites();

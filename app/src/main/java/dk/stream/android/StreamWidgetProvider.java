@@ -150,7 +150,7 @@ public final class StreamWidgetProvider extends AppWidgetProvider {
    :tile.kind==StreamWidgetLayout.Kind.PLAYER?R.layout.stream_widget_player:R.layout.stream_widget_station;
   RemoteViews view=new RemoteViews(context.getPackageName(),resource);
   Bitmap logo=logo(context,station,false);
-  if(logo!=null)view.setImageViewBitmap(R.id.widget_logo,logo);
+  WidgetStationLogo.bind(context,view,station,logo,logoFailed(station,false));
   boolean playing=RadioPlaybackService.widgetPlaying(context,station.id);
   if(tile.kind==StreamWidgetLayout.Kind.QUEUE)
    view.setImageViewResource(R.id.widget_play,playing?R.drawable.ic_primary_pause:R.drawable.ic_primary_play);
@@ -198,8 +198,14 @@ public final class StreamWidgetProvider extends AppWidgetProvider {
 
  private static int flags(){return PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE;}
 
+ private static String logoKey(RadioStation station,boolean fullCard){
+  return fullCard+"|"+station.id+"|"+station.name+"|"+station.alias+"|"+station.logo;
+ }
+ static boolean logoFailed(RadioStation station,boolean fullCard){
+  return retryAfter.getOrDefault(logoKey(station,fullCard),0L)>android.os.SystemClock.elapsedRealtime();
+ }
  private static Bitmap logo(Context context,RadioStation station,boolean fullCard){
-  String key=fullCard+"|"+station.id+"|"+station.name+"|"+station.alias+"|"+station.logo;
+  String key=logoKey(station,fullCard);
   Bitmap cached=images.get(key);
   Long retry=retryAfter.get(key);
   if(cached!=null||loading.containsKey(key)||retry!=null&&retry>android.os.SystemClock.elapsedRealtime())return cached;
@@ -210,12 +216,14 @@ public final class StreamWidgetProvider extends AppWidgetProvider {
   CustomTarget<Bitmap> target=new CustomTarget<Bitmap>(pixels,pixels){
    @Override public void onResourceReady(Bitmap image,Transition<? super Bitmap> transition){
     Bitmap copy=fullCard?image.copy(Bitmap.Config.ARGB_8888,false):withoutTransparentEdges(image);
-    if(copy!=null){images.put(key,copy);retryAfter.remove(key);refresh(app);}
+    if(copy!=null){images.put(key,copy);retryAfter.remove(key);
+     new android.os.Handler(android.os.Looper.getMainLooper()).post(()->refresh(app));}
     else retryAfter.put(key,android.os.SystemClock.elapsedRealtime()+60000);
     finish();
    }
    @Override public void onLoadFailed(android.graphics.drawable.Drawable error){
     retryAfter.put(key,android.os.SystemClock.elapsedRealtime()+60000);finish();
+    new android.os.Handler(android.os.Looper.getMainLooper()).post(()->refresh(app));
    }
    @Override public void onLoadCleared(android.graphics.drawable.Drawable placeholder){loading.remove(key,this);}
    private void finish(){
@@ -225,7 +233,7 @@ public final class StreamWidgetProvider extends AppWidgetProvider {
   };
   loading.put(key,target);
   Glide.with(app).asBitmap().load(model).fitCenter().into(target);
-  return null;
+  return images.get(key);
  }
 
  private static Bitmap withoutTransparentEdges(Bitmap source){

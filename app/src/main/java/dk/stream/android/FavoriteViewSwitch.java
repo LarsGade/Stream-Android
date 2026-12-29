@@ -45,7 +45,7 @@ final class FavoriteViewSwitch extends LinearLayout {
   button.setMinimumHeight(0);
   button.setPadding(dp(6),0,dp(6),0);
   button.setStateListAnimator(null);
-  button.setOnClickListener(view->{if(target!=favorites)listener.selected(target);});
+  button.setOnClickListener(view->{if(target||target!=favorites)listener.selected(target);});
   return button;
  }
  boolean favoritesSelected(){return favorites;}

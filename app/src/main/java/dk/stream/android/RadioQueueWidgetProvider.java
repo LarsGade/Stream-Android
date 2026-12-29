@@ -54,10 +54,18 @@ public final class RadioQueueWidgetProvider extends AppWidgetProvider {
   CustomTarget<Bitmap> target=new CustomTarget<Bitmap>(pixels,pixels){
    public void onResourceReady(Bitmap resource,Transition<? super Bitmap> transition){
     Bitmap copy=resource.copy(Bitmap.Config.ARGB_8888,false);if(copy!=null)images.put(key,copy);retryAfter.remove(key);
-    if(copy!=null&&owns(app,id)&&stationId.equals(currentId(app,id))){RemoteViews patch=new RemoteViews(app.getPackageName(),R.layout.radio_widget_queue);patch.setImageViewBitmap(R.id.widget_logo,copy);try{AppWidgetManager.getInstance(app).partiallyUpdateAppWidget(id,patch);}catch(RuntimeException ignored){}}
+    if(copy!=null&&requests.get(id)==this&&owns(app,id)&&stationId.equals(currentId(app,id))){RemoteViews patch=new RemoteViews(app.getPackageName(),R.layout.radio_widget_queue);patch.setImageViewBitmap(R.id.widget_logo,copy);try{AppWidgetManager.getInstance(app).partiallyUpdateAppWidget(id,patch);}catch(RuntimeException ignored){}}
     finishRequest();
    }
-   public void onLoadFailed(android.graphics.drawable.Drawable error){retryAfter.put(key,android.os.SystemClock.elapsedRealtime()+60000);finishRequest();}
+   public void onLoadFailed(android.graphics.drawable.Drawable error){
+    if(requests.get(id)==this){
+     retryAfter.put(key,android.os.SystemClock.elapsedRealtime()+60000);
+     new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{
+      if(owns(app,id))safeUpdate(app,AppWidgetManager.getInstance(app),id);
+     });
+    }
+    finishRequest();
+   }
    public void onLoadCleared(android.graphics.drawable.Drawable placeholder){if(requests.get(id)==this){requests.remove(id);requestKeys.remove(id);}}
    private void finishRequest(){if(requests.get(id)==this){requests.remove(id);requestKeys.remove(id);}new android.os.Handler(android.os.Looper.getMainLooper()).post(()->Glide.with(app).clear(this));}
   };
@@ -85,8 +93,8 @@ public final class RadioQueueWidgetProvider extends AppWidgetProvider {
  private static RemoteViews card(Context context,int id,RadioStation station,Bitmap image,int count,String title,
    boolean playing,boolean embedded,boolean border,PendingIntent toggle,PendingIntent previous,PendingIntent next){
   RemoteViews views=new RemoteViews(context.getPackageName(),R.layout.radio_widget_queue);
-  views.setImageViewResource(R.id.widget_logo,R.drawable.ic_channel);
-  if(image!=null)views.setImageViewBitmap(R.id.widget_logo,image);
+  WidgetStationLogo.bind(context,views,station,image,station!=null&&
+   (embedded?StreamWidgetProvider.logoFailed(station,true):retryAfter.getOrDefault(imageKey(station),0L)>android.os.SystemClock.elapsedRealtime()));
   views.setContentDescription(R.id.widget_logo,station==null
    ?context.getString(R.string.radio_widget_queue_choose):station.displayName());
   bindPlayButton(context,views,playing);

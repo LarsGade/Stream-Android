@@ -283,9 +283,9 @@ public final class MainActivity extends AppCompatActivity {
   });destinationSearch.input.setOnTouchListener((view,event)->{
    if(event.getAction()==android.view.MotionEvent.ACTION_DOWN)destinationSearch.input.setCursorVisible(true);
    return false;
-  });destinationHeader.addView(destinationSearch,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));addStreamingSearchChoices();destinationFavorites=new FavoriteViewSwitch(this,selected->{String page=destination;if(page.isEmpty())return;String query=destinationSearch.input.getText().toString();
+  });destinationHeader.addView(destinationSearch,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));addStreamingSearchChoices();destinationFavorites=new FavoriteViewSwitch(this,selected->{String page=destination;if(page.isEmpty())return;String query=selected&&destinationFavorites.favoritesSelected()?"":destinationSearch.input.getText().toString();
    if(changeLibrary(()->library.pageFavorites.put(page,selected))){
-    openDestination(page,selected);
+    openDestination(page,selected,!selected);
     restoreDestinationSearch(query);
    }});LinearLayout.LayoutParams favoriteSpace=new LinearLayout.LayoutParams(-1,dp(42));favoriteSpace.topMargin=dp(8);destinationHeader.addView(destinationFavorites,favoriteSpace);root.addView(destinationHeader);
   pageTitle=text("",20,Color.WHITE);pageTitle.setTypeface(null,android.graphics.Typeface.BOLD);pageTitle.setPadding(dp(4),dp(12),0,dp(8));root.addView(pageTitle);
@@ -901,6 +901,9 @@ public final class MainActivity extends AppCompatActivity {
  private void searchDestination(){if(destination.isEmpty())return;String value=destinationSearch.input.getText().toString();if(favoriteHubMode)favoriteHub.setSearchQuery(value);else if(radioMode)radioPanel.setSearchQuery(value);else if(localMode)localPanel.setSearchQuery(value);else if(pcloudMode)pcloudPanel.setSearchQuery(value);else search.setText(value);}
  private void openDestination(String name){openDestination(name,null);}
  private void openDestination(String name,Boolean favoriteOverride){
+  openDestination(name,favoriteOverride,true);
+ }
+ private void openDestination(String name,Boolean favoriteOverride,boolean restoreLocation){
   if(recordingBlocked())return;if(name.equals("Musik")){showFavoritesHome();openMusic(favoriteOverride);return;}
   if(name.equals("Podcast")){
    showFavoritesHome();
@@ -923,12 +926,12 @@ public final class MainActivity extends AppCompatActivity {
   destination=name;destinationSearch.input.setCursorVisible(true);destinationSearch.input.setText("");destinationSearch.setVisibility(View.VISIBLE);destinationTitle.setText(UiText.text(name));destinationTitle.setMaxLines(name.equals("Lokale filer")?1:Integer.MAX_VALUE);destinationTitle.setEllipsize(name.equals("Lokale filer")?android.text.TextUtils.TruncateAt.END:null);if(android.os.Build.VERSION.SDK_INT>=26){if(name.equals("Lokale filer"))destinationTitle.setAutoSizeTextTypeUniformWithConfiguration(18,28,1,android.util.TypedValue.COMPLEX_UNIT_SP);else{destinationTitle.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);destinationTitle.setTextSize(28);}}HomePageIcons.showInHeading(destinationTitle,name);destinationFavorites.setFavorites(saved);showStreamingSearchChoices(kind==0&&!saved);destinationFavorites.setVisibility(name.equals("Podcast")?View.GONE:View.VISIBLE);((LinearLayout.LayoutParams)destinationFavorites.getLayoutParams()).topMargin=kind==0&&!saved?0:dp(8);destinationHeader.setVisibility(View.VISIBLE);localPanel.setHeadingManaged(true);pcloudPanel.setHeadingManaged(true);radioPanel.setHeadingManaged(true);favoriteHub.setHeadingManaged(true);pageTitle.setVisibility(View.GONE);if(kind>=0)sections.setVisibility(View.GONE);updateHeaderOutputs();filter();
   if(name.equals("Serier")&&!saved)seriesIndex.warmUp();
   if(restoreVideo&&(favoriteOverride==null||saved==videoPageFavorites)){
-   if(localMode)localPanel.restoreFolderPath(videoLocalFolders);
-   if(pcloudMode)pcloudPanel.restoreFolderPath(videoCloudFolders);
+   if(restoreLocation&&localMode)localPanel.restoreFolderPath(videoLocalFolders);
+   if(restoreLocation&&pcloudMode)pcloudPanel.restoreFolderPath(videoCloudFolders);
    if(kind>=0&&!localMode&&!saved&&!videoPageGroup.isEmpty()){
     for(int i=1;i<groups.getCount();i++)if(videoPageGroup.equals(groups.getItemAtPosition(i))){groups.setSelection(i);break;}
    }
-   restoreDestinationSearch(videoPageQuery);
+   if(restoreLocation)restoreDestinationSearch(videoPageQuery);
    if(selected!=null||LocalAudioService.current()!=null||CastPlayback.connected(this)){
     videoMinimized=false;
     if(localPlayerAttached||LocalAudioService.current()!=null)syncLocalPlayback();

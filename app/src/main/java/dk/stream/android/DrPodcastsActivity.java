@@ -424,6 +424,7 @@ public final class DrPodcastsActivity extends VideoBrowseActivity {
  }
 
  private void selectFavoriteTab(boolean show){
+  if(show&&favorites)search.setTextSilently("");
   try{
    Library settings=store.load();
    settings.pageFavorites.put("Podcast",show);

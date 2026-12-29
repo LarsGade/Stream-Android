@@ -204,4 +204,19 @@ public class StreamWidgetLayoutTest {
   assertEquals(0,top.findViewById(R.id.page_widget_root).getBackground().getAlpha());
   assertEquals(0,bottom.findViewById(R.id.page_widget_root).getBackground().getAlpha());
  }
+ @Test public void changingStationNeverFlashesGenericLogo()throws Exception{
+  var context=RuntimeEnvironment.getApplication();
+  var station=new RadioStation("logo","Logo test","https://example.com/live","https://example.com/logo.png");
+  var parent=new FrameLayout(context);
+  var image=android.graphics.Bitmap.createBitmap(20,20,android.graphics.Bitmap.Config.ARGB_8888);
+  var card=RadioQueueWidgetProvider.views(context,85,station,image,2).apply(context,parent);
+  android.widget.ImageView logo=card.findViewById(R.id.widget_logo);
+  assertNotNull(logo.getDrawable());
+  RadioQueueWidgetProvider.views(context,85,station,null,2).reapply(context,card);
+  assertNull(logo.getDrawable());
+  RadioQueueWidgetProvider.views(context,85,station,image,2).reapply(context,card);
+  assertNotNull(logo.getDrawable());
+  var wide=RadioWideWidgetProvider.views(context,86,station,null).apply(context,parent);
+  assertNull(((android.widget.ImageView)wide.findViewById(R.id.widget_logo)).getDrawable());
+ }
 }
